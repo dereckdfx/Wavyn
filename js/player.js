@@ -61,6 +61,7 @@ function play() {
 }
 
 audio.addEventListener('play', () => { state.playing = true; state.pending = ''; emit('state'); setPlaybackState(); });
+audio.addEventListener('playing', () => { if (state.playing && current()) emit('listened'); });
 audio.addEventListener('pause', () => { state.playing = false; emit('state'); setPlaybackState(); });
 audio.addEventListener('loadedmetadata', () => { if (isFinite(audio.duration)) { state.dur = audio.duration; emit('time'); updatePosition(); } });
 function syncAudioTime() {
@@ -97,9 +98,9 @@ export const player = {
   current,
   setMediaLyric,
   subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
-  playQueue(items, start = 0, ctx = state.ctx) {
+  playQueue(items, start = 0, ctx = state.ctx, { autoplay = true } = {}) {
     state.queue = items.slice(); state.ctx = ctx;
-    buildOrder(start); load(true);
+    buildOrder(start); load(autoplay);
   },
   enqueue(items) {
     if (!state.queue.length) return this.playQueue(items, 0);
