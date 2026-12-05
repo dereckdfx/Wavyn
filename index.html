@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Wavyn</title>
+  <meta name="description" content="Wavyn — la música de Forge Records, con portadas gigantes.">
+  <meta name="theme-color" content="#000000">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/logo.svg">
+  <link rel="preload" href="/assets/fonts/figtree-latin-wght.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/app.css">
+  <script type="module" src="/js/app.js"></script>
+</head>
+<body>
+<a class="skip" href="#view">Saltar al contenido</a>
+<div id="app" class="app">
+
+  <!-- Barra lateral (escritorio) -->
+  <aside class="sidebar" aria-label="Navegación principal">
+    <nav class="side-card side-nav">
+      <a class="brand" href="/" aria-label="Wavyn, inicio"><img src="/assets/logo.svg" alt="" width="32" height="32"><span>Wavyn</span></a>
+      <a class="side-link" data-nav="home" href="/"><span data-icon="home"></span><span>Inicio</span></a>
+      <a class="side-link" data-nav="search" href="/search"><span data-icon="search"></span><span>Buscar</span></a>
+    </nav>
+    <section class="side-card side-lib" aria-label="Tu biblioteca">
+      <div class="lib-head">
+        <a class="lib-title" href="/library"><span data-icon="library"></span><span>Tu biblioteca</span></a>
+      </div>
+      <div class="chips" id="lib-chips" role="group" aria-label="Filtrar biblioteca"></div>
+      <div class="lib-list" id="lib-list"></div>
+    </section>
+  </aside>
+
+  <!-- Contenido -->
+  <main class="main" id="main">
+    <header class="topbar" id="topbar">
+      <div class="top-nav">
+        <button class="round-btn" id="btn-back" aria-label="Atrás" data-icon="chevron-left"></button>
+        <button class="round-btn" id="btn-fwd" aria-label="Adelante" data-icon="chevron-right"></button>
+      </div>
+      <form class="searchbox" id="searchform" role="search" autocomplete="off">
+        <span data-icon="search"></span>
+        <input id="q" type="search" name="q" placeholder="¿Qué quieres escuchar?" aria-label="Buscar" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false">
+      </form>
+      <div class="top-right"><span class="avatar-me" aria-hidden="true">D</span></div>
+    </header>
+    <div class="view" id="view" tabindex="-1"></div>
+  </main>
+
+  <!-- Barra de reproducción (escritorio) -->
+  <footer class="np" id="np" aria-label="Reproductor">
+    <div class="np-left" id="np-left">
+      <div class="np-cover" id="np-cover"></div>
+      <div class="np-meta">
+        <a class="np-title" id="np-title" href="#"></a>
+        <div class="np-artist" id="np-artist"></div>
+      </div>
+      <button class="icon-btn np-save" id="np-save" aria-label="Guardar canción"></button>
+    </div>
+    <div class="np-center">
+      <div class="controls">
+        <button class="icon-btn" data-act="shuffle" aria-label="Aleatorio" aria-pressed="false" data-icon="shuffle"></button>
+        <button class="icon-btn" data-act="prev" aria-label="Anterior" data-icon="skip-back"></button>
+        <button class="play-btn" data-act="toggle" aria-label="Reproducir"></button>
+        <button class="icon-btn" data-act="next" aria-label="Siguiente" data-icon="skip-forward"></button>
+        <button class="icon-btn" data-act="repeat" aria-label="Repetir" aria-pressed="false"></button>
+      </div>
+      <div class="seek">
+        <span class="time" data-bind="cur">0:00</span>
+        <input class="rng" type="range" min="0" max="1000" value="0" step="1" data-bind="seek" aria-label="Posición de la canción">
+        <span class="time" data-bind="dur">0:00</span>
+      </div>
+    </div>
+    <div class="np-right">
+      <span class="pending-pill" id="np-pending" hidden></span>
+      <button class="icon-btn" id="vol-btn" aria-label="Silenciar"></button>
+      <input class="rng vol" id="vol" type="range" min="0" max="100" value="80" step="1" aria-label="Volumen">
+    </div>
+  </footer>
+
+  <!-- Mini reproductor (móvil) -->
+  <div class="mini" id="mini" hidden>
+    <button class="mini-open" id="mini-open" aria-label="Abrir reproductor">
+      <span class="mini-cover" id="mini-cover"></span>
+      <span class="mini-meta"><span class="mini-title" id="mini-title"></span><span class="mini-artist" id="mini-artist"></span></span>
+    </button>
+    <button class="mini-btn" id="mini-save" aria-label="Guardar canción"></button>
+    <button class="mini-btn" data-act="toggle" aria-label="Reproducir"></button>
+    <span class="mini-progress"><i id="mini-bar"></i></span>
+  </div>
+
+  <!-- Barra de pestañas (móvil) -->
+  <nav class="tabbar" aria-label="Pestañas">
+    <a class="tab" data-nav="home" href="/"><span data-icon="home"></span><span>Inicio</span></a>
+    <a class="tab" data-nav="search" href="/search"><span data-icon="search"></span><span>Buscar</span></a>
+    <a class="tab" data-nav="library" href="/library"><span data-icon="library"></span><span>Tu biblioteca</span></a>
+    <a class="tab" data-nav="create" href="/create"><span data-icon="plus"></span><span>Crear</span></a>
+  </nav>
+
+  <!-- Reproduciendo (móvil, pantalla completa) -->
+  <section class="fullnp" id="fullnp" aria-label="Reproduciendo" aria-hidden="true" inert>
+    <div class="fn-bg" id="fn-bg"></div>
+    <header class="fn-top">
+      <button class="round-btn flat" id="fn-close" aria-label="Cerrar reproductor" data-icon="chevron-down"></button>
+      <div class="fn-from"><small>Reproduciendo desde</small><strong id="fn-from"></strong></div>
+      <button class="round-btn flat" id="fn-more" aria-label="Más opciones" data-icon="ellipsis"></button>
+    </header>
+    <div class="fn-art" id="fn-art"></div>
+    <div class="fn-info">
+      <div class="fn-text"><a class="fn-title" id="fn-title" href="#"></a><a class="fn-artist" id="fn-artist" href="#"></a></div>
+      <button class="round-btn flat" id="fn-save" aria-label="Guardar canción"></button>
+    </div>
+    <span class="pending-pill" id="fn-pending" hidden></span>
+    <div class="fn-seek">
+      <input class="rng" type="range" min="0" max="1000" value="0" step="1" data-bind="seek" aria-label="Posición de la canción">
+      <div class="fn-times"><span class="time" data-bind="cur">0:00</span><span class="time" data-bind="dur">0:00</span></div>
+    </div>
+    <div class="fn-controls controls">
+      <button class="icon-btn" data-act="shuffle" aria-label="Aleatorio" aria-pressed="false" data-icon="shuffle"></button>
+      <button class="icon-btn big" data-act="prev" aria-label="Anterior" data-icon="skip-back"></button>
+      <button class="play-btn xl" data-act="toggle" aria-label="Reproducir"></button>
+      <button class="icon-btn big" data-act="next" aria-label="Siguiente" data-icon="skip-forward"></button>
+      <button class="icon-btn" data-act="repeat" aria-label="Repetir" aria-pressed="false"></button>
+    </div>
+    <div class="fn-foot">
+      <button class="icon-btn" id="fn-link" aria-label="Copiar enlace" data-icon="link"></button>
+      <button class="icon-btn" id="fn-vol" aria-label="Silenciar"></button>
+    </div>
+  </section>
+
+  <div class="menu" id="menu" role="menu" hidden></div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</div>
+<noscript><p style="padding:2rem;color:#fff">Wavyn necesita JavaScript para funcionar.</p></noscript>
+</body>
+</html>

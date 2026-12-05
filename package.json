@@ -1,0 +1,12 @@
+{
+  "name": "wavyn",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Wavyn — streaming de música de Forge Records (HTML/CSS/JS estático).",
+  "scripts": {
+    "dev": "node scripts/serve.js",
+    "id": "node scripts/new-id.js",
+    "check": "node scripts/check.js"
+  },
+  "license": "MIT"
+}

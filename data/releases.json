@@ -1,0 +1,138 @@
+{
+  "artists": [
+    {
+      "id": "7RUyQCEOzcar2Rge7VyeZz",
+      "name": "Dereck DFX",
+      "bio": "Productor y artista de Forge Records. (Texto de ejemplo.)",
+      "colors": [
+        "#ff3d6e",
+        "#7a1fff"
+      ]
+    },
+    {
+      "id": "FrHFpmuFn5OPezax5e5sta",
+      "name": "Forge Records",
+      "bio": "Sello independiente. (Texto de ejemplo.)",
+      "colors": [
+        "#ffb703",
+        "#e8431f"
+      ]
+    }
+  ],
+  "releases": [
+    {
+      "id": "7fzrMLt4uyZsiPRDlW36kl",
+      "type": "album",
+      "title": "Medianoche en Neón",
+      "artist": "Dereck DFX",
+      "artistIds": [
+        "7RUyQCEOzcar2Rge7VyeZz"
+      ],
+      "year": 2026,
+      "date": "2026-03-14",
+      "cover": "/assets/covers/7fzrMLt4uyZsiPRDlW36kl.svg",
+      "coverVideo": "",
+      "placeholder": true,
+      "tracks": [
+        {
+          "id": "V7dHvL1ymx9bnN0R5XqNYv",
+          "title": "Luces de la autopista",
+          "duration": 201,
+          "plays": 48210,
+          "audio": ""
+        },
+        {
+          "id": "NfoxqVfTUVMSwj63UcRGSl",
+          "title": "Medianoche",
+          "duration": 187,
+          "plays": 35120,
+          "audio": ""
+        },
+        {
+          "id": "4RyrJgSYVPMLaTImmbnmCb",
+          "title": "Neón (interludio)",
+          "duration": 74,
+          "plays": 9230,
+          "audio": ""
+        },
+        {
+          "id": "x4kYeKP27wmPcQ2OEMdCuJ",
+          "title": "Todo se vuelve azul",
+          "duration": 233,
+          "plays": 21870,
+          "audio": ""
+        },
+        {
+          "id": "alG06DOA4AD80dN046ZMR0",
+          "title": "Última llamada",
+          "duration": 215,
+          "plays": 17440,
+          "audio": ""
+        }
+      ]
+    },
+    {
+      "id": "nAb7u1sgBtzq67y6yTCX1d",
+      "type": "track",
+      "title": "Órbita",
+      "artist": "Dereck DFX, Forge Records",
+      "artistIds": [
+        "7RUyQCEOzcar2Rge7VyeZz",
+        "FrHFpmuFn5OPezax5e5sta"
+      ],
+      "year": 2026,
+      "date": "2026-10-31",
+      "cover": "/assets/covers/nAb7u1sgBtzq67y6yTCX1d.svg",
+      "coverVideo": "",
+      "placeholder": true,
+      "tracks": [
+        {
+          "id": "nAb7u1sgBtzq67y6yTCX1d",
+          "title": "Órbita",
+          "duration": 176,
+          "plays": 64320,
+          "audio": ""
+        }
+      ]
+    },
+    {
+      "id": "8783ejhyY1JJmCAgvonHWH",
+      "type": "album",
+      "title": "Forge Sessions Vol. 1",
+      "artist": "Forge Records, Dereck DFX",
+      "artistIds": [
+        "FrHFpmuFn5OPezax5e5sta",
+        "7RUyQCEOzcar2Rge7VyeZz"
+      ],
+      "year": 2025,
+      "date": "2025-11-07",
+      "label": "EP",
+      "cover": "/assets/covers/8783ejhyY1JJmCAgvonHWH.svg",
+      "coverVideo": "",
+      "placeholder": true,
+      "tracks": [
+        {
+          "id": "eNOoLDMjjG0aixrbEMyetn",
+          "title": "Yunque",
+          "duration": 162,
+          "plays": 12044,
+          "audio": ""
+        },
+        {
+          "id": "ZhJIWQ3ZuBacV2QHDqTaLM",
+          "title": "Chispa",
+          "duration": 148,
+          "plays": 9810,
+          "audio": ""
+        },
+        {
+          "id": "iPhu2LWlB8XyLHKOlp3lHx",
+          "title": "Temple",
+          "duration": 191,
+          "plays": 7655,
+          "audio": ""
+        }
+      ]
+    }
+  ]
+}
