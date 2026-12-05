@@ -63,14 +63,21 @@ function play() {
 audio.addEventListener('play', () => { state.playing = true; state.pending = ''; emit('state'); setPlaybackState(); });
 audio.addEventListener('pause', () => { state.playing = false; emit('state'); setPlaybackState(); });
 audio.addEventListener('loadedmetadata', () => { if (isFinite(audio.duration)) { state.dur = audio.duration; emit('time'); updatePosition(); } });
-audio.addEventListener('timeupdate', () => { state.cur = audio.currentTime; emit('time'); updatePosition(); });
+function syncAudioTime() {
+  if (!current() || !srcOf(current())) return;
+  state.cur = audio.currentTime; emit('time'); updatePosition();
+}
+audio.addEventListener('timeupdate', syncAudioTime);
+audio.addEventListener('seeked', syncAudioTime);
+document.addEventListener('visibilitychange', syncAudioTime);
+window.addEventListener('pageshow', syncAudioTime);
 audio.addEventListener('ended', () => { if (state.repeat === 'one') { audio.currentTime = 0; play(); } else advance(true); });
 audio.addEventListener('error', () => {
   if (!audio.getAttribute('src')) return;
   const it = current();
   state.playing = false; state.pending = 'No se pudo reproducir el audio'; state.errorLocal = !!(it && !it.t.audio && local.get(it.t.id)); emit('state'); emit('pending');
 });
-['seeked', 'ratechange'].forEach((ev) => audio.addEventListener(ev, () => updatePosition()));
+audio.addEventListener('ratechange', updatePosition);
 
 function advance(auto) {
   if (!state.queue.length) return;
@@ -88,6 +95,7 @@ export const player = {
   reload() { if (current()) load(true); },
   stopIfCurrent(tid) { const c = current(); if (c && c.t.id === tid) { audio.pause(); load(false); } },
   current,
+  setMediaLyric,
   subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
   playQueue(items, start = 0, ctx = state.ctx) {
     state.queue = items.slice(); state.ctx = ctx;
@@ -144,21 +152,40 @@ export const player = {
 // ---- Media Session (controles en pantalla de bloqueo / auriculares) ----
 const ms = 'mediaSession' in navigator ? navigator.mediaSession : null;
 const absUrl = (u) => new URL(u, location.href).href;
+let systemMetadata = null;
+function publishMediaTitle(force = false) {
+  const m = systemMetadata;
+  if (!ms || typeof MediaMetadata !== 'function' || !m || m.item !== current()) return;
+  const title = m.lyric || m.base.title;
+  if (!force && m.title === title) return;
+  try {
+    ms.metadata = new MediaMetadata({ ...m.base, title, artwork: m.artwork });
+    m.title = title;
+  } catch { /* Algunos navegadores exponen Media Session sin metadata completa. */ }
+}
+function setMediaLyric(tid, value) {
+  const m = systemMetadata;
+  if (!m || m.item !== current() || m.item.t.id !== tid) return;
+  const next = typeof value === 'string' ? value.trim() : '';
+  if (m.lyric === next) return;
+  m.lyric = next; publishMediaTitle();
+}
 function updateMediaSession() {
   if (!ms) return;
-  const it = current(); if (!it) return;
-  const { r, t } = it;
-  // Media Session no tiene bandera de video: lo indicamos en el campo "álbum".
+  const item = current(); if (!item) return;
+  const { r, t } = item;
   const album = (r.shortTitle || r.title) + (t.video ? ' · ▶ Video disponible' : '');
   const base = { title: t.title, artist: t.artist || r.artist, album };
-  // Las pantallas de bloqueo solo aceptan imágenes fijas: aunque exista coverVideo, se usa la portada estática.
   const fallback = [{ src: absUrl(r.cover), sizes: '640x640' }];
   if (r.coverSmall) fallback.unshift({ src: absUrl(r.coverSmall), sizes: '300x300' });
-  ms.metadata = new MediaMetadata({ ...base, artwork: fallback });
-  artworkSet(absUrl(r.cover)).then((list) => {
-    if (current() !== it) return;
-    ms.metadata = new MediaMetadata({ ...base, artwork: [...list, ...fallback] });
-  });
+  const m = { item, base, artwork: fallback, lyric: '', title: null };
+  systemMetadata = m;
+  publishMediaTitle();
+  void artworkSet(absUrl(r.cover)).then((list) => {
+    if (systemMetadata !== m || current() !== item) return;
+    m.artwork = [...list, ...fallback];
+    publishMediaTitle(true);
+  }).catch(() => {});
 }
 function setPlaybackState() { if (ms) ms.playbackState = state.playing ? 'playing' : (current() ? 'paused' : 'none'); }
 function updatePosition() {

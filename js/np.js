@@ -1,7 +1,7 @@
 // Pantalla "Reproduciendo" (móvil, a pantalla completa) y panel equivalente en escritorio.
 // Dibuja portada, controles, letra sincronizada, acerca de la canción, créditos, videos, explorar, artista, cola y ADN.
 import { icon, hydrateIcons } from './icons.js';
-import { loadLyrics, localLyrics, parseLRC, lineAt } from './lyrics.js';
+import { loadLyrics, localLyrics, parseLRC, lineAt, systemLyricAt } from './lyrics.js';
 
 // Orden de las tarjetas bajo los controles (igual que la referencia). Cambia el arreglo para reordenar.
 const ORDER = ['lyrics', 'dna', 'about', 'credits', 'videos', 'discover', 'explore', 'artist', 'next'];
@@ -16,6 +16,7 @@ export function createNP(env) {
   let lyrFor = '';              // id de canción de `lyr`
   let lyricsReady = Promise.resolve();
   let curLine = -2;
+  let lyricsTrigger = null;
   let showTr = prefs.get('lyrTr', true);
   let showVideo = false;
   let bioOpen = false;
@@ -40,20 +41,20 @@ export function createNP(env) {
   function lyrLines(big) {
     if (!lyr) return '';
     return lyr.lines.map((l, i) => {
-      const tr = showTr && lyr.tr && lyr.tr[i] ? `<span class="l2">${esc(lyr.tr[i])}</span>` : '';
+      const tr = showTr && lyr.tr && lyr.tr[i] ? `<span class="l2" lang="es-MX">${esc(lyr.tr[i])}</span>` : '';
       const body = `<span class="l1">${l.text ? esc(l.text) : '<i class="gap-dot" aria-hidden="true">♪</i>'}</span>${tr}`;
       return lyr.synced ? `<button class="ly${l.text ? '' : ' gap'}" data-np="seekline" data-i="${i}" ${l.text ? '' : 'aria-label="Pausa instrumental"'}>${body}</button>` : `<p class="ly static">${body}</p>`;
     }).join('');
   }
   function lyricsCard(r, t) {
     const tools = lyr ? `<div class="lyr-tools">
-        <button class="lyr-btn ${showTr && hasTr() ? 'on' : ''}" data-np="lyr-tr" aria-label="Traducción" aria-pressed="${showTr && hasTr()}">${icon('languages', 22)}</button>
+        <button class="lyr-btn ${showTr && hasTr() ? 'on' : ''}" data-np="lyr-tr" aria-label="Traducir letra" aria-haspopup="dialog" aria-pressed="${showTr && hasTr()}">${icon('languages', 22)}</button>
         <button class="lyr-btn" data-np="share" aria-label="Compartir">${icon('share', 22)}</button>
         <button class="lyr-btn" data-np="lyr-expand" aria-label="Letra a pantalla completa">${icon('expand', 20)}</button></div>` : '';
     const body = lyr
       ? `<div class="lyr-scroll"><div class="lyr-lines">${lyrLines()}</div></div>`
       : `<div class="lyr-empty"><p>Todavía no hay letra de esta canción en tu dispositivo.</p><button class="lyr-add" data-np="add-lyrics">Agregar letra</button></div>`;
-    return `<section class="npc lyr-card ${lyr ? '' : 'is-empty'}" data-sec="lyrics"><div class="npc-head"><h2>Letra</h2>${tools}</div>${body}</section>`;
+    return `<section class="npc lyr-card ${lyr ? '' : 'is-empty'}" data-sec="lyrics" data-track="${esc(t.id)}"><div class="npc-head"><h2>Letra</h2>${tools}</div>${body}</section>`;
   }
   function dnaCard(r, t) {
     const people = artistsOf(r, t);
@@ -128,7 +129,7 @@ export function createNP(env) {
     const titleEl = f ? `<span class="fn-title">${esc(t.title)}</span>` : `<a class="fn-title" href="${relUrl(r)}">${esc(t.title)}</a>`;
     return `${f ? `<header class="fn-top"><button class="round-btn flat" data-np="close" aria-label="Cerrar reproductor">${icon('chevron-down', 26)}</button><div class="fn-from"><small>Reproduciendo desde</small><strong>${esc(player.state.ctx.label || r.title)}</strong></div><button class="round-btn flat" data-np="more" aria-label="Más opciones">${icon('ellipsis', 24)}</button></header>` : ''}
     <div class="fn-art ${showVideo && t.video ? 'is-video' : ''}" data-np="art">${artBox(r, t)}</div>
-    ${f && lyr ? '<p class="fn-lyric-now" data-lyr-now></p>' : ''}
+    ${f && lyr?.synced ? '<p class="fn-lyric-now" data-lyr-preview hidden></p>' : ''}
     ${t.video ? `<button class="vid-pill" data-np="video" aria-pressed="${showVideo}">${icon('video', 18)}<span>${showVideo ? 'Cambiar a audio' : 'Cambiar a video'}</span></button>` : ''}
     <div class="fn-info"><div class="fn-text">${mq(titleEl, 'big')}${mq(`<span class="fn-artist">${links}</span>`)}</div>
       <button class="round-btn flat np-save" data-do="save-track" data-tid="${t.id}" aria-label="Guardar canción"></button></div>
@@ -140,7 +141,7 @@ export function createNP(env) {
       <button class="play-btn xl" data-act="toggle" aria-label="Reproducir"></button>
       <button class="icon-btn big" data-act="next" aria-label="Siguiente" data-icon="skip-forward"></button>
       <button class="icon-btn" data-act="repeat" aria-label="Repetir" aria-pressed="false"></button></div>
-    <div class="fn-foot"><button class="icon-btn" data-np="device" aria-label="Dispositivos">${icon('devices', 24)}</button><span class="grow"></span><button class="icon-btn" data-np="share" aria-label="Compartir">${icon('share', 24)}</button><button class="icon-btn" data-np="queue-open" aria-label="Cola">${icon('queue', 24)}</button></div>` : ''}
+    <div class="fn-foot"><button class="icon-btn" data-np="device" aria-label="Dispositivos">${icon('devices', 24)}</button><span class="grow"></span>${lyr?.synced ? `<button class="icon-btn fn-lyrics-access" data-np="lyr-expand" aria-label="Letras sincronizadas">${icon('mic', 24)}</button>` : ''}<button class="icon-btn" data-np="share" aria-label="Compartir">${icon('share', 24)}</button><button class="icon-btn" data-np="queue-open" aria-label="Cola">${icon('queue', 24)}</button></div>` : ''}
     <div class="np-cards">${ORDER.map((k) => SECTIONS[k](r, t, mode)).join('')}</div>`;
   }
   function stickyHtml() {
@@ -155,6 +156,7 @@ export function createNP(env) {
   function render() {
     const c = cur();
     const st = scroller.scrollTop, pt = pbody.scrollTop;
+    syncLyricsButtons();
     if (!c) { scroller.innerHTML = ''; pbody.innerHTML = ''; sticky.innerHTML = ''; return; }
     scroller.innerHTML = build('full'); pbody.innerHTML = build('panel'); sticky.innerHTML = stickyHtml();
     hydrateIcons(scroller); hydrateIcons(pbody); hydrateIcons(sticky);
@@ -190,6 +192,12 @@ export function createNP(env) {
   function syncLyric(force = false) {
     const s = player.state;
     const idx = lyr && lyr.synced ? lineAt(lyr.lines, s.cur) : -1;
+    const preview = systemLyricAt(lyr, s.cur, showTr, idx);
+    player.setMediaLyric(lyrFor, preview);
+    $$('[data-lyr-preview]').forEach((el) => {
+      if (el.textContent !== preview) el.textContent = preview;
+      el.hidden = !preview;
+    });
     if (!force && idx === curLine) return;
     curLine = idx;
     const boxes = [...$$('.lyr-lines'), ...$$('.lf-lines')];
@@ -202,10 +210,6 @@ export function createNP(env) {
       const top = Math.max(0, el.offsetTop - (big ? sc.clientHeight * 0.32 : 8));
       sc.scrollTo({ top, behavior: reduceMotion.matches || force ? 'auto' : 'smooth' });
     });
-    const now = $$('[data-lyr-now]');
-    const l = lyr && idx >= 0 ? lyr.lines[idx] : null;
-    const txt = l && l.text ? ((showTr && lyr.tr && lyr.tr[idx]) || l.text) : '';
-    now.forEach((p) => { p.textContent = txt; });
   }
 
   /* ---------- hojas ---------- */
@@ -275,19 +279,48 @@ export function createNP(env) {
   }
 
   /* ---------- letra a pantalla completa ---------- */
-  function openLyrFull() {
+  const translationLabel = () => showTr && hasTr() ? 'Español' : 'Traducir';
+  function translationSheet() {
+    const original = !showTr || !hasTr();
+    const row = (key, label, active) => `<button class="tr-option" data-sh="tr-select" data-lang="${key}" aria-pressed="${active}"><span>${label}</span>${active ? icon('check-fill', 23) : ''}</button>`;
+    openSheet('translate', 'Traducir letra', row('off', 'Desactivado', original) +
+      (hasTr() ? row('es', 'Español', !original) : '<p class="tr-note">No hay traducciones para esta canción.</p><button class="tr-option" data-sh="tr-local">Agregar traducción LRC</button>'));
+  }
+  function refreshFullTranslation() {
+    if (!lyrFullOpen()) return;
+    $('.lf-lines', lyrfull).innerHTML = lyrLines(true);
+    const pill = $('.lf-translate', lyrfull);
+    pill.setAttribute('aria-pressed', showTr && hasTr());
+    $('span', pill).textContent = translationLabel();
+    curLine = -2; syncLyric(true);
+  }
+  function openLyrFull(trigger) {
     const c = cur(); if (!c || !lyr) return;
-    lyrfull.innerHTML = `<header class="lf-top"><div class="lf-meta"><b>${esc(c.t.title)}</b><small>${esc(c.t.artist || c.r.artist)}</small></div>
-      <button class="round-btn flat" data-np="lyr-tr" aria-label="Traducción" aria-pressed="${showTr && hasTr()}">${icon('languages', 24)}</button>
-      <button class="round-btn flat" data-np="lyr-close" aria-label="Cerrar letra">${icon('x', 24)}</button></header>
-      <div class="lf-scroll"><div class="lf-lines">${lyrLines(true)}</div></div>`;
+    lyricsTrigger = trigger || document.activeElement;
+    lyrfull.dataset.track = c.t.id;
+    lyrfull.innerHTML = `<header class="lf-top">
+      <button class="round-btn flat" data-np="lyr-close" aria-label="Cerrar letra">${icon('chevron-down', 25)}</button>
+      <div class="lf-meta"><b>${esc(c.t.title)}</b><small>${esc(c.t.artist || c.r.artist)}</small></div>
+      <button class="round-btn flat" data-np="lyr-more" aria-label="Más opciones de la letra">${icon('ellipsis', 23)}</button></header>
+      <div class="lf-scroll"><div class="lf-lines${lyr.synced ? ' is-synced' : ''}">${lyrLines(true)}</div></div>
+      <footer class="lf-foot">
+        <button class="lf-translate" data-np="lyr-tr" aria-label="Traducir letra" aria-haspopup="dialog" aria-pressed="${showTr && hasTr()}">${icon('languages', 19)}<span>${translationLabel()}</span></button>
+        <div class="lf-seek"><input class="rng" type="range" min="0" max="1000" value="0" step="1" data-bind="seek" aria-label="Posición de la canción"><div class="fn-times"><span class="time" data-bind="cur">0:00</span><span class="time" data-bind="rem">-0:00</span></div></div>
+        <div class="lf-controls"><button class="play-btn xl" data-act="toggle" aria-label="Reproducir"></button><button class="round-btn flat lf-share" data-np="share" aria-label="Compartir canción">${icon('share', 25)}</button></div>
+      </footer>`;
     hydrateIcons(lyrfull);
     lyrfull.classList.add('open'); lyrfull.removeAttribute('inert'); lyrfull.setAttribute('aria-hidden', 'false');
     ['touchstart', 'wheel', 'pointerdown'].forEach((ev) => $('.lf-scroll', lyrfull).addEventListener(ev, () => { userScrollAt = Date.now(); }, { passive: true }));
-    userScrollAt = 0; curLine = -2; syncLyric(true);
+    sync(); userScrollAt = 0; curLine = -2; syncLyric(true);
     $('[data-np=lyr-close]', lyrfull).focus({ preventScroll: true });
   }
-  function closeLyrFull() { lyrfull.classList.remove('open'); lyrfull.setAttribute('inert', ''); lyrfull.setAttribute('aria-hidden', 'true'); setTimeout(() => { if (!lyrfull.classList.contains('open')) lyrfull.innerHTML = ''; }, 600); }
+  function closeLyrFull(restore = false) {
+    const open = lyrfull.classList.contains('open');
+    lyrfull.classList.remove('open'); lyrfull.setAttribute('inert', ''); lyrfull.setAttribute('aria-hidden', 'true');
+    if (open && restore && lyricsTrigger?.isConnected) lyricsTrigger.focus({ preventScroll: true });
+    lyricsTrigger = null;
+    setTimeout(() => { if (!lyrfull.classList.contains('open')) lyrfull.innerHTML = ''; }, 600);
+  }
   const lyrFullOpen = () => lyrfull.classList.contains('open');
 
   /* ---------- panel de escritorio ---------- */
@@ -312,12 +345,10 @@ export function createNP(env) {
       case 'device': toast('Reproduciendo en este dispositivo'); break;
       case 'queue-open': queueSheet(); break;
       case 'add-lyrics': lyricsSheet(); break;
-      case 'lyr-tr':
-        if (!lyr) break;
-        if (!hasTr()) { lyricsSheet(true); toast('Agrega una traducción en formato LRC'); break; }
-        showTr = !showTr; prefs.set('lyrTr', showTr); render(); if (lyrFullOpen()) { openLyrFull(); } break;
-      case 'lyr-expand': openLyrFull(); break;
-      case 'lyr-close': closeLyrFull(); break;
+      case 'lyr-tr': if (lyr) translationSheet(); break;
+      case 'lyr-more': openSheet('lyric-options', 'Letras sincronizadas', '<button class="tr-option" data-sh="tr-open">Traducir letra</button><button class="tr-option" data-sh="tr-share">Compartir canción</button>'); break;
+      case 'lyr-expand': openLyrFull(el); break;
+      case 'lyr-close': closeLyrFull(true); break;
       case 'seekline': { const l = lyr?.lines[+el.dataset.i]; if (!l || l.t == null) break; if (!player.hasAudio()) { toast('Carga el audio para saltar a esta línea.'); break; } player.seek(l.t / (player.state.dur || 1)); userScrollAt = 0; curLine = -2; syncLyric(true); break; }
       case 'about-prev': case 'about-next': if (c) { const n = (c.t.about || []).length; aboutIdx[c.t.id] = Math.max(0, Math.min(n - 1, (aboutIdx[c.t.id] || 0) + (a === 'about-next' ? 1 : -1))); render(); } break;
       case 'vote': { if (!c) break; const i = aboutIdx[c.t.id] || 0; const k = `about:${c.t.id}:${i}`; const v = el.dataset.v; prefs.set(k, prefs.get(k, '') === v ? '' : v); render(); break; }
@@ -342,6 +373,14 @@ export function createNP(env) {
       const a = sh.dataset.sh;
       if (a === 'close') closeSheet();
       else if (a === 'pick-lrc' || a === 'pick-tr') { lrcTarget = a === 'pick-lrc' ? '#lyr-lrc' : '#lyr-tr'; $('#lrc-file').value = ''; $('#lrc-file').click(); }
+      else if (a === 'tr-open') translationSheet();
+      else if (a === 'tr-share') { const c = cur(); closeSheet(); if (c) shareLink(`/track/${c.t.id}`, c.t.title); }
+      else if (a === 'tr-local') lyricsSheet(true);
+      else if (a === 'tr-select') {
+        showTr = sh.dataset.lang === 'es' && hasTr(); prefs.set('lyrTr', showTr);
+        closeSheet(); render(); refreshFullTranslation();
+        if (lyrFullOpen()) $('.lf-translate', lyrfull)?.focus({ preventScroll: true });
+      }
       else if (a === 'lyr-save') saveLyrics();
       else if (a === 'lyr-remove') removeLyrics();
       else if (a === 'q-up') player.moveUpNext(+sh.dataset.pos, -1);
@@ -358,10 +397,12 @@ export function createNP(env) {
   $('#np-panel-btn').addEventListener('click', () => setPanel(!(prefs.get('npPanel', false))));
   $('#npanel-close').addEventListener('click', () => setPanel(false));
   $('#np-queue-btn').addEventListener('click', () => { if (cur()) queueSheet(); });
-  $('#np-lyrics-btn').addEventListener('click', () => { if (!cur()) return; if (!prefs.get('npPanel', false)) setPanel(true); requestAnimationFrame(() => $('[data-sec=lyrics]', pbody)?.scrollIntoView({ block: 'start', behavior: reduceMotion.matches ? 'auto' : 'smooth' })); });
+  ['#np-lyrics-btn', '#mini-lyrics-btn'].forEach((selector) => {
+    $(selector).addEventListener('click', (e) => { const c = cur(); if (c) void showLyrics(c.t.id, e.currentTarget); });
+  });
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
-    if (sheetOpen()) { closeSheet(); e.stopImmediatePropagation(); } else if (lyrFullOpen()) { closeLyrFull(); e.stopImmediatePropagation(); }
+    if (sheetOpen()) { closeSheet(); e.stopImmediatePropagation(); } else if (lyrFullOpen()) { closeLyrFull(true); e.stopImmediatePropagation(); }
   }, true);
   scroller.addEventListener('scroll', () => updateSticky(), { passive: true });
   addEventListener('resize', () => { clearTimeout(fitMarquee.t); fitMarquee.t = setTimeout(fitMarquee, 200); });
@@ -386,14 +427,22 @@ export function createNP(env) {
   full.addEventListener('touchend', endDrag); full.addEventListener('touchcancel', endDrag);
 
   /* ---------- API ---------- */
-  async function onTrack() { showVideo = false; bioOpen = false; closeLyrFull(); lyricsReady = loadLyr(); await lyricsReady; render(); setPanel(prefs.get('npPanel', false), false); }
-  async function showLyrics(id) {
+  function syncLyricsButtons() {
+    $('#mini-lyrics-btn').hidden = !lyr?.synced;
+    $('#np-lyrics-btn').disabled = !lyr?.synced;
+  }
+  async function onTrack() {
+    showVideo = false; bioOpen = false; closeLyrFull();
+    if (sheetKind === 'translate' || sheetKind === 'lyric-options') closeSheet();
+    lyricsReady = loadLyr(); syncLyricsButtons(); syncLyric(true);
+    await lyricsReady;
+    syncLyricsButtons(); render(); setPanel(prefs.get('npPanel', false), false);
+  }
+  async function showLyrics(id, trigger) {
     if (cur()?.t.id !== id) return;
     await lyricsReady;
     if (cur()?.t.id !== id || !lyr) return;
-    render();
-    if (!isMobile.matches) setPanel(true);
-    requestAnimationFrame(() => $('[data-sec=lyrics]', isMobile.matches ? scroller : pbody)?.scrollIntoView({ block: 'start', behavior: reduceMotion.matches ? 'auto' : 'smooth' }));
+    openLyrFull(trigger);
   }
   return {
     onTrack, showLyrics,

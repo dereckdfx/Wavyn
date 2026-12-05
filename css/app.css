@@ -891,3 +891,51 @@ body.is-playing .q-row.now .eq i { animation: eq 1.5s ease-in-out infinite; }
   .profile-popular .trow .tnum { display: grid; }
   .profile-popular .trow { grid-template-columns: 18px minmax(0, 1fr) auto auto; }
 }
+
+/* Letras completas y vista previa en el reproductor */
+.lyrfull[data-track="kbdo75KkPItezTUHiawCCD"],
+.lyr-card[data-track="kbdo75KkPItezTUHiawCCD"] { --lyr-rgb: 239,16,4; }
+.lyrfull { --lf-pad: clamp(20px, 5.5vw, 44px); --lf-width: 820px; }
+.lf-top { display: grid; grid-template-columns: 44px minmax(0,1fr) 44px; width: 100%; max-width: var(--lf-width); margin-inline: auto; padding: calc(env(safe-area-inset-top, 0px) + 12px) clamp(13px, 4vw, 30px) 5px; }
+.lf-meta { text-align: center; }
+.lf-meta b, .lf-meta small { display: block; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.lf-meta small { font-weight: 550; margin-top: 3px; }
+.lf-scroll { width: 100%; max-width: var(--lf-width); margin-inline: auto; padding: clamp(21px, 4.9vh, 48px) var(--lf-pad) 24px; mask-image: linear-gradient(#000 0, #000 calc(100% - 24px), transparent); -webkit-mask-image: linear-gradient(#000 0, #000 calc(100% - 24px), transparent); }
+.lf-lines .ly { padding: 8px 0 11px; color: #170706; }
+.lf-lines .ly .l1 { font-size: clamp(19px, 5.45vw, 34px); line-height: 1.17; font-weight: 850; letter-spacing: -.028em; overflow-wrap: anywhere; }
+.lf-lines .ly .l2 { margin-top: 4px; font-size: clamp(14px, 3.55vw, 20px); line-height: 1.2; font-weight: 520; overflow-wrap: anywhere; }
+.lf-lines .ly:is(.now,.past), .lf-lines .ly.static { color: #fff; }
+.lf-lines .ly.gap { min-height: 42px; }
+.lf-foot { flex: none; color: #fff; width: 100%; max-width: var(--lf-width); margin-inline: auto; padding: 3px var(--lf-pad) calc(var(--safe-b) + clamp(15px, 3.5vh, 34px)); }
+.lf-translate { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 38px; padding: 0 12px; border-radius: 999px; background: #fff; color: #090909; font-size: 14px; font-weight: 650; }
+.lf-translate[aria-pressed=false] { background: #ffffff38; color: #fff; }
+.lf-seek { margin-top: clamp(9px, 2.1vh, 20px); }
+.lf-seek .rng { width: 100%; --fill: #fff; }
+.lf-seek .rng::-webkit-slider-thumb { opacity: 1; }
+.lf-seek .time { color: #ffffffe0; }
+.lf-controls { position: relative; display: grid; justify-items: center; align-items: center; margin-top: 3px; }
+.lf-controls .play-btn { width: 60px; height: 60px; background: #fff; color: rgb(var(--lyr-rgb, var(--hi-rgb))); }
+.lf-controls .lf-share { position: absolute; right: 0; }
+.sheet-wrap:is([data-kind=translate],[data-kind=lyric-options]) .sheet { left: max(8px, calc((100% - 520px) / 2)); right: max(8px, calc((100% - 520px) / 2)); bottom: calc(var(--safe-b) + 7px); background: #422023f5; border: 1px solid #ffffff26; border-radius: 28px; padding-top: 10px; backdrop-filter: blur(20px); }
+.sheet-wrap:is([data-kind=translate],[data-kind=lyric-options]) .sheet::before { content: ''; align-self: center; width: 30px; height: 4px; border-radius: 10px; background: #fff6; }
+.sheet-wrap:is([data-kind=translate],[data-kind=lyric-options]) .sheet-head { justify-content: center; padding: 12px 16px 7px; position: relative; }
+.sheet-wrap:is([data-kind=translate],[data-kind=lyric-options]) .sheet-head .icon-btn { position: absolute; right: 6px; }
+.sheet-wrap:is([data-kind=translate],[data-kind=lyric-options]) .sheet-body { padding: 8px 15px 12px; }
+.tr-option { width: 100%; min-height: 47px; display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; padding: 0 7px; color: #fff; }
+.tr-option svg { color: #30de76; }
+.tr-note { color: #ffeae2; padding: 5px 7px 2px; font-size: 14px; }
+.mini-btn#mini-lyrics-btn { color: #fff; }
+.fn-lyrics-access { color: #fff; }
+@media (max-width: 899px) {
+  #mini-lyrics-btn { width: 36px; }
+  #mini-lyrics-btn .ic { width: 18px; height: 18px; }
+  .mini:has(#mini-lyrics-btn:not([hidden])) #mini-device { display: none; }
+}
+@media (min-width: 900px) { #np-lyrics-btn { display: inline-grid; } }
+@media (max-height: 620px) {
+  .lf-foot { padding-bottom: calc(var(--safe-b) + 9px); }
+  .lf-controls .play-btn { width: 46px; height: 46px; }
+  .lf-scroll { padding-top: 12px; }
+}
+
+.lf-lines .ly.past { opacity: 1; }

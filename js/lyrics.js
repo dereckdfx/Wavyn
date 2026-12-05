@@ -1,6 +1,5 @@
 // Letras: lector de LRC y almacenamiento local (IndexedDB, por id de canción).
-// Wavyn NO incluye letras: cada persona agrega las suyas en su dispositivo ("Agregar letra"),
-// o el catálogo puede traer un campo `lyrics` propio para canciones de Dereck.
+// La letra viene del catálogo o de un archivo aportado por el oyente al dispositivo.
 
 // Lee el formato LRC estándar: [mm:ss.xx] texto. Conserva las líneas vacías (pausas instrumentales),
 // admite varias marcas por línea ([00:10.00][01:20.00] texto), [mm:ss] sin décimas, [offset:±ms] y
@@ -34,6 +33,13 @@ export function lineAt(lines, t) {
   let lo = 0, hi = lines.length - 1, ans = -1;
   while (lo <= hi) { const mid = (lo + hi) >> 1; if (lines[mid].t <= t + 0.12) { ans = mid; lo = mid + 1; } else hi = mid - 1; }
   return ans;
+}
+
+// Mantén el título de la canción durante la entrada y los descansos instrumentales.
+export function systemLyricAt(lyrics, seconds, translate, index) {
+  if (!lyrics?.synced || seconds < 2.5 || index < 0) return '';
+  const cue = lyrics.lines[index];
+  return cue?.text ? ((translate && lyrics.tr?.[index]) || cue.text) : '';
 }
 
 // Empareja la traducción con cada línea: por tiempo (±1 s) o, si ambas tienen el mismo largo, por posición.
@@ -84,7 +90,7 @@ export async function loadLyrics(t, r) {
   else {
     const f = t.lyrics ?? '', g = t.lyricsTranslation ?? '';
     const get = async (v) => (/^(\/|https?:)/.test(v) ? fetch(v).then((x) => (x.ok ? x.text() : '')).catch(() => '') : v);
-    lrc = await get(f); tr = await get(g); if (lrc) source = 'catalogo';
+    [lrc, tr] = await Promise.all([get(f), get(g)]); if (lrc) source = 'catalogo';
   }
   if (!lrc) return null;
   const main = parseLRC(lrc);
