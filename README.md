@@ -23,6 +23,7 @@ Cada lanzamiento tiene un **ID único de 22 caracteres alfanuméricos** (base62,
 | `/track/<id>` | Una canción: sencillos de una sola pista y también cada canción de un álbum (cada canción tiene su propio ID y página). |
 | `/album/<id>` | Un álbum, EP o sencillo con varias canciones |
 | `/artist/<id>` | Página del artista |
+| `/playlist/<id>` | Una playlist de Wavyn (lista simple de canciones) |
 | `/`, `/search`, `/library`, `/liked`, `/create` | Inicio, búsqueda, biblioteca, canciones que te gustan y crear |
 
 Funciona al recargar y al compartir el enlace gracias a los `rewrites` de `vercel.json`. La navegación dentro de la app usa la
@@ -63,6 +64,18 @@ History API (sin recargar), así que **la música sigue sonando y la cola se con
    - `coverVideo`: opcional, MP4/WebM cuadrado o vertical (sin audio; se reproduce en bucle, mudo y en línea). Mientras carga, o si el usuario tiene "reducir movimiento", se ve la portada fija.
    - `audio`: ruta o URL del archivo (MP3/M4A/WAV). Si está vacío, la app muestra el aviso **"Audio pendiente"** en lugar de reproducir.
 
+   Campos opcionales extra (todos dirigidos por datos, ver `data/releases.json`):
+
+   - `shortTitle`: título corto para la barra fija al hacer scroll y la pantalla "Reproduciendo".
+   - `coverSmall`: versión pequeña de la portada (p. ej. 300 px) para filas, miniaturas y mini reproductor. `cover` puede ser WebP de 640 px.
+   - `accent`: color hex que reemplaza el acento (botón de reproducir, ✓, texto de la canción sonando) solo en esa página y en el reproductor mientras suena.
+   - `video`: en una canción, `true` si tiene video (muestra "▶ Video disponible" en la fila y en el reproductor del dispositivo).
+   - `relatedVideos`: arreglo de tarjetas 16:9 ("Videos musicales relacionados"): `title`, `artist`, `artistId`, `date`, `duration`, `poster` y `video` (URL; si está vacío la tarjeta solo muestra el póster, si existe se reproduce al tocarla).
+   - `alsoLike`: IDs de `playlists` para la sección "También te podría gustar".
+   - `copyright` y `phonographic`: las líneas legales (© y ℗) al final de la página.
+
+   Las playlists viven en `playlists` (`id`, `title`, `desc` de 2 líneas, `cover`, `tracks`: IDs de canciones) y se abren en `/playlist/<id>`.
+
 3. Copia los archivos a `assets/covers/` y `assets/audio/` (o usa URLs completas, p. ej. Cloudinary).
 4. Revisa que todo esté bien y publica:
 
@@ -79,8 +92,11 @@ Para agregar un artista nuevo, añádelo a `artists` (`id`, `name`, `bio`, `colo
 
 - Reproducir/pausar, anterior/siguiente (si pasaron más de 3 s, "anterior" reinicia la canción), barra de progreso con búsqueda, volumen y silencio, aleatorio y repetir (todo / una).
 - Cola y reproducción continúan entre páginas. Menú "⋯" por canción: guardar, agregar a la cola, ir al lanzamiento/artista, copiar enlace.
-- **Media Session API**: controles y portada en la pantalla de bloqueo del celular y en audífonos.
-- **Guardar**: el + de un álbum y de cada canción se vuelve ✓ (acento violeta), se recuerda en el navegador y llena *Tu biblioteca* (álbumes guardados) y *Canciones que te gustan* (`/liked`).
+- **Media Session API**: título, artistas (todos, unidos por coma), álbum y portada en seis tamaños (96, 128, 192, 256, 384 y 512 px, generados con `<canvas>` a partir de la portada) en la pantalla de bloqueo y en audífonos. Acciones: play, pause, anterior, siguiente, `seekto`, `seekbackward`, `seekforward` y `setPositionState` (barra de progreso del sistema).
+- **Video disponible**: Media Session no tiene un campo para "hay video", así que en las canciones con `video: true` el campo *álbum* termina en "· ▶ Video disponible".
+- **Portada animada**: si el lanzamiento define `coverVideo`, se reproduce mudo y en bucle en la cabecera de la página y en la pantalla completa "Reproduciendo". **Limitación del sistema: la pantalla de bloqueo solo acepta imágenes estáticas** (iOS y Android ignoran el video en `artwork`), así que allí se usa siempre la portada fija como alternativa.
+- **Cargar audio desde tu dispositivo**: si una canción está en "Audio pendiente", el menú "⋯" y el aviso ofrecen *Cargar audio desde tu dispositivo* (selector de archivos: FLAC, M4A, MP3…). El archivo se guarda **solo en ese navegador** (IndexedDB, por ID de canción) y se reproduce desde un `blob:`; no se sube a ningún servidor ni al repositorio. También hay *Quitar audio local*. Media Session funciona igual. Safari de iPhone puede no reproducir FLAC: si falla, la app sugiere usar M4A o MP3.
+- **Guardar**: el + de un álbum y de cada canción se vuelve ✓ (con el acento del lanzamiento), se recuerda en el navegador y llena *Tu biblioteca* (álbumes guardados) y *Canciones que te gustan* (`/liked`).
 - **Descargar**: baja el archivo de audio si ya existe; si el audio está pendiente, solo lo marca para descargar (insignia ↓ junto a la canción).
 - Los guardados, el volumen, el aleatorio y el repetir se recuerdan en el navegador (`localStorage`).
 - El color dominante de cada portada se calcula en el navegador con `<canvas>` y tiñe el degradado, el mini reproductor y la pantalla "Reproduciendo".
@@ -100,18 +116,19 @@ index.html            estructura de la app (una sola página)
 css/app.css           estilos (escritorio + móvil)
 js/app.js             enrutador, vistas e interfaz del reproductor
 js/player.js          HTML5 Audio, cola, aleatorio/repetir, Media Session
+js/localaudio.js      audio local del usuario (IndexedDB + blob:)
 js/color.js           color dominante de la portada (canvas)
 js/icons.js, store.js iconos SVG y almacenamiento local
 data/releases.json    catálogo: artistas y lanzamientos
 assets/               logo, fuentes, portadas de ejemplo
 scripts/              new-id.js, check.js, serve.js
-vercel.json           rewrites de /track /album /artist y cabeceras
+vercel.json           rewrites de /track /album /artist /playlist y cabeceras
 ```
 
 ## Contenido de ejemplo
 
-El primer lanzamiento es una **maqueta de diseño** (para comparar la interfaz con una referencia): usa nombres de ejemplo, una portada generada (sin imágenes ni audio de terceros) y sin audio. Se reemplaza editando `data/releases.json` y `assets/covers/`.
+- **The Idol Episode 4** es la maqueta de diseño para igualar la interfaz de una referencia móvil (tipografía Figtree, portada centrada con degradado del color dominante, fila de acciones, barra fija, mini reproductor, videos relacionados, playlists y créditos). **La portada pertenece a HBO / Republic Records** y se usa solo como maqueta; para reemplazarla cambia `cover` y `coverSmall` en `data/releases.json`. No incluye audio: se prueba con *Cargar audio desde tu dispositivo*.
+- Las 3 playlists (Esto es The Weeknd, Madrugada, Sesiones Forge) y los otros 3 lanzamientos son originales de Wavyn, con portadas generadas, sin audio y con cifras inventadas (`"placeholder": true`).
+  Reemplázalos con el material real de Dereck DFX / Forge Records.
 
-
-Los 3 lanzamientos incluidos (portadas generadas con degradados, sin audio, cifras de reproducciones inventadas) son marcadores de posición con `"placeholder": true`.
-Reemplázalos con el material real de Dereck DFX / Forge Records.
+> No subas audio comercial al repositorio: `assets/audio/` es para material propio.

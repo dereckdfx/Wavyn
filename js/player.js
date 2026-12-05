@@ -1,12 +1,14 @@
 // Reproductor global: HTML5 Audio + cola + Media Session. Sobrevive a la navegación SPA.
 import { prefs } from './store.js';
-import { artworkBlobUrl } from './color.js';
+import { artworkSet } from './color.js';
 
 const audio = new Audio();
 audio.preload = 'auto';
 audio.setAttribute('playsinline', '');
 
 const listeners = new Set();
+const local = new Map(); // trackId -> blob URL de audio cargado desde el dispositivo (IndexedDB)
+const srcOf = (item) => (item && (item.t.audio || local.get(item.t.id))) || '';
 const emit = (type) => listeners.forEach((fn) => fn(type, player.state));
 
 const state = {
@@ -39,7 +41,7 @@ function current() { return state.queue[state.order[state.pos]] || null; }
 function load(autoplay) {
   const item = current(); if (!item) return;
   state.cur = 0; state.dur = item.t.duration || 0; state.pending = '';
-  const src = item.t.audio;
+  const src = srcOf(item);
   if (!src) {
     audio.pause(); audio.removeAttribute('src'); audio.load();
     state.playing = false; state.pending = 'Audio pendiente';
@@ -53,7 +55,7 @@ function load(autoplay) {
 
 function play() {
   const item = current(); if (!item) return;
-  if (!item.t.audio) { state.pending = 'Audio pendiente'; state.playing = false; emit('state'); emit('pending'); return; }
+  if (!srcOf(item)) { state.pending = 'Audio pendiente'; state.playing = false; emit('state'); emit('pending'); return; }
   const p = audio.play();
   if (p && p.catch) p.catch((e) => { if (e.name !== 'AbortError') { state.playing = false; emit('state'); } });
 }
@@ -65,8 +67,10 @@ audio.addEventListener('timeupdate', () => { state.cur = audio.currentTime; emit
 audio.addEventListener('ended', () => { if (state.repeat === 'one') { audio.currentTime = 0; play(); } else advance(true); });
 audio.addEventListener('error', () => {
   if (!audio.getAttribute('src')) return;
-  state.playing = false; state.pending = 'No se pudo cargar el audio'; emit('state'); emit('pending');
+  const it = current();
+  state.playing = false; state.pending = 'No se pudo reproducir el audio'; state.errorLocal = !!(it && !it.t.audio && local.get(it.t.id)); emit('state'); emit('pending');
 });
+['seeked', 'ratechange'].forEach((ev) => audio.addEventListener(ev, () => updatePosition()));
 
 function advance(auto) {
   if (!state.queue.length) return;
@@ -79,6 +83,10 @@ function advance(auto) {
 export const player = {
   state,
   audio,
+  local,
+  hasAudio: (item = current()) => !!srcOf(item),
+  reload() { if (current()) load(true); },
+  stopIfCurrent(tid) { const c = current(); if (c && c.t.id === tid) { audio.pause(); load(false); } },
   current,
   subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
   playQueue(items, start = 0, ctx = state.ctx) {
@@ -95,7 +103,7 @@ export const player = {
   },
   toggle() {
     if (!current()) return;
-    if (!current().t.audio) { state.pending = 'Audio pendiente'; emit('state'); emit('pending'); return; }
+    if (!srcOf(current())) { state.pending = 'Audio pendiente'; emit('state'); emit('pending'); return; }
     if (state.playing) audio.pause(); else play();
   },
   next() { if (!state.queue.length) return; const wasEnd = state.pos + 1 >= state.order.length && state.repeat !== 'all'; if (wasEnd) { audio.pause(); audio.currentTime = 0; state.cur = 0; emit('time'); return; } advance(true); },
@@ -106,8 +114,8 @@ export const player = {
     else if (state.repeat === 'all') { state.pos = state.order.length - 1; load(true); }
     else { audio.currentTime = 0; state.cur = 0; emit('time'); }
   },
-  seek(frac) { const d = state.dur; if (!d || !current()?.t.audio) return; audio.currentTime = Math.max(0, Math.min(d, frac * d)); state.cur = audio.currentTime; emit('time'); },
-  seekBy(s) { if (!current()?.t.audio) return; audio.currentTime = Math.max(0, Math.min(state.dur || Infinity, audio.currentTime + s)); },
+  seek(frac) { const d = state.dur; if (!d || !srcOf(current())) return; audio.currentTime = Math.max(0, Math.min(d, frac * d)); state.cur = audio.currentTime; emit('time'); },
+  seekBy(s) { if (!srcOf(current())) return; audio.currentTime = Math.max(0, Math.min(state.dur || Infinity, audio.currentTime + s)); },
   setVolume(v) { state.volume = Math.max(0, Math.min(1, v)); audio.volume = state.volume; audio.muted = false; state.muted = false; prefs.set('volume', state.volume); emit('volume'); },
   toggleMute() { state.muted = !state.muted; audio.muted = state.muted; emit('volume'); },
   toggleShuffle() {
@@ -120,14 +128,21 @@ export const player = {
 
 // ---- Media Session (controles en pantalla de bloqueo / auriculares) ----
 const ms = 'mediaSession' in navigator ? navigator.mediaSession : null;
+const absUrl = (u) => new URL(u, location.href).href;
 function updateMediaSession() {
   if (!ms) return;
   const it = current(); if (!it) return;
-  const base = { title: it.t.title, artist: it.t.artist || it.r.artist, album: it.r.title };
-  ms.metadata = new MediaMetadata({ ...base, artwork: [{ src: new URL(it.r.cover, location.href).href, sizes: '512x512' }] });
-  artworkBlobUrl(new URL(it.r.cover, location.href).href).then((url) => {
+  const { r, t } = it;
+  // Media Session no tiene bandera de video: lo indicamos en el campo "álbum".
+  const album = (r.shortTitle || r.title) + (t.video ? ' · ▶ Video disponible' : '');
+  const base = { title: t.title, artist: t.artist || r.artist, album };
+  // Las pantallas de bloqueo solo aceptan imágenes fijas: aunque exista coverVideo, se usa la portada estática.
+  const fallback = [{ src: absUrl(r.cover), sizes: '640x640' }];
+  if (r.coverSmall) fallback.unshift({ src: absUrl(r.coverSmall), sizes: '300x300' });
+  ms.metadata = new MediaMetadata({ ...base, artwork: fallback });
+  artworkSet(absUrl(r.cover)).then((list) => {
     if (current() !== it) return;
-    ms.metadata = new MediaMetadata({ ...base, artwork: [{ src: url, sizes: '512x512', type: 'image/png' }] });
+    ms.metadata = new MediaMetadata({ ...base, artwork: [...list, ...fallback] });
   });
 }
 function setPlaybackState() { if (ms) ms.playbackState = state.playing ? 'playing' : (current() ? 'paused' : 'none'); }

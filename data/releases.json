@@ -61,7 +61,7 @@
       "date": "2023-06-23",
       "label": "Single",
       "locale": "en-US",
-      "cover": "/assets/covers/neZVkR0kpBJjoL4HdGadhq.svg",
+      "cover": "/assets/covers/neZVkR0kpBJjoL4HdGadhq-640.webp",
       "coverVideo": "",
       "placeholder": true,
       "tracks": [
@@ -102,9 +102,26 @@
       ],
       "relatedVideos": [
         {
-          "title": "Vista previa (video de ejemplo)",
-          "duration": 29
+          "id": "9NzcoOQgCU8ppLUfGQ7yK2",
+          "title": "One Of The Girls",
+          "artist": "The Weeknd, JENNIE, Lily-Rose Depp",
+          "artistId": "t6zbZLsOK8uXtCZ4EIigMo",
+          "date": "2023-07-05",
+          "locale": "en-US",
+          "duration": 29,
+          "poster": "/assets/posters/9NzcoOQgCU8ppLUfGQ7yK2.svg",
+          "video": ""
         }
+      ],
+      "shortTitle": "The Idol Episode 4",
+      "coverSmall": "/assets/covers/neZVkR0kpBJjoL4HdGadhq-300.webp",
+      "accent": "#5fd97a",
+      "copyright": "© 2023 The Weeknd XO, Inc., marketed by Republic Records, a division of UMG Recordings, Inc.",
+      "phonographic": "℗ 2023 The Weeknd XO, Inc., marketed by Republic Records, a division of UMG Recordings, Inc.",
+      "alsoLike": [
+        "LpG68o9w1pwgPQA2dAyQyY",
+        "aZ7yYy090G4dCRmHZatgdB",
+        "cPlC1UAWPI3VATxLhvsLQC"
       ]
     },
     {
@@ -219,6 +236,43 @@
           "plays": 7655,
           "audio": ""
         }
+      ]
+    }
+  ],
+  "playlists": [
+    {
+      "id": "LpG68o9w1pwgPQA2dAyQyY",
+      "title": "Esto es The Weeknd",
+      "desc": "Lo esencial de The Weeknd.",
+      "cover": "/assets/covers/pl-LpG68o9w1pwgPQA2dAyQyY.svg",
+      "tracks": [
+        "kbdo75KkPItezTUHiawCCD",
+        "ELcnk6KQh17pDFXzhKFr8T",
+        "eABsGbMp5El6kydx98BvzW"
+      ]
+    },
+    {
+      "id": "aZ7yYy090G4dCRmHZatgdB",
+      "title": "Madrugada",
+      "desc": "Sombras, bajos y luces de neón para las 3 a. m.",
+      "cover": "/assets/covers/pl-aZ7yYy090G4dCRmHZatgdB.svg",
+      "tracks": [
+        "NfoxqVfTUVMSwj63UcRGSl",
+        "ELcnk6KQh17pDFXzhKFr8T",
+        "x4kYeKP27wmPcQ2OEMdCuJ",
+        "nAb7u1sgBtzq67y6yTCX1d"
+      ]
+    },
+    {
+      "id": "cPlC1UAWPI3VATxLhvsLQC",
+      "title": "Sesiones Forge",
+      "desc": "Lo mejor de Forge Records, Dereck DFX y más.",
+      "cover": "/assets/covers/pl-cPlC1UAWPI3VATxLhvsLQC.svg",
+      "tracks": [
+        "eNOoLDMjjG0aixrbEMyetn",
+        "ZhJIWQ3ZuBacV2QHDqTaLM",
+        "V7dHvL1ymx9bnN0R5XqNYv",
+        "iPhu2LWlB8XyLHKOlp3lHx"
       ]
     }
   ]

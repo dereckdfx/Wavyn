@@ -86,6 +86,7 @@
       <span class="mini-cover" id="mini-cover"></span>
       <span class="mini-meta"><span class="mini-title" id="mini-title"></span><span class="mini-artist" id="mini-artist"></span></span>
     </button>
+    <button class="mini-btn" id="mini-device" aria-label="Dispositivos"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="9" height="14" rx="2"/><path d="M5 3h8a2 2 0 0 1 2 2"/><rect x="13" y="8" width="9" height="13" rx="2"/><circle cx="17.5" cy="15.5" r="2.2"/><path d="M17.5 11h.01"/></svg></button>
     <button class="mini-btn" id="mini-save" aria-label="Guardar canción"></button>
     <button class="mini-btn" data-act="toggle" aria-label="Reproducir"></button>
     <span class="mini-progress"><i id="mini-bar"></i></span>
@@ -130,6 +131,7 @@
     </div>
   </section>
 
+  <input type="file" id="audio-file" accept="audio/*,.flac,.m4a,.mp3,.wav,.ogg,.aac" hidden>
   <div class="menu" id="menu" role="menu" hidden></div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </div>

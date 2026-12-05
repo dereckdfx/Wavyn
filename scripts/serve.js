@@ -7,7 +7,7 @@ const path = require('node:path');
 const root = path.join(__dirname, '..');
 const port = parseInt(process.argv[2], 10) || 3000;
 const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.wav': 'audio/wav', '.mp4': 'video/mp4', '.webm': 'video/webm' };
-const spa = /^\/(track\/[^/]+|album\/[^/]+|artist\/[^/]+|search|library|liked|create)\/?$/;
+const spa = /^\/(track\/[^/]+|album\/[^/]+|artist\/[^/]+|playlist\/[^/]+|search|library|liked|create)\/?$/;
 
 http.createServer((req, res) => {
   let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);

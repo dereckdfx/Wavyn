@@ -17,11 +17,20 @@ for (const r of db.releases) {
   if (!['track', 'album'].includes(r.type)) bad(`${r.title}: type debe ser track o album`);
   if (r.type === 'track' && r.tracks.length !== 1) bad(`${r.title}: un track debe tener exactamente 1 canción`);
   (r.artistIds || []).forEach((a) => { if (!artistIds.has(a)) bad(`${r.title}: artistId desconocido ${a}`); });
-  for (const f of ['cover', 'coverVideo']) if (!exists(r[f])) bad(`${r.title}: no existe ${f} → ${r[f]}`);
+  for (const f of ['cover', 'coverSmall', 'coverVideo']) if (!exists(r[f])) bad(`${r.title}: no existe ${f} → ${r[f]}`);
+  (r.relatedVideos || []).forEach((v) => { uniq(v.id, `video ${v.title}`); for (const f of ['poster', 'video']) if (!exists(v[f])) bad(`${v.title}: no existe ${f} → ${v[f]}`); });
   for (const t of r.tracks) {
     if (!(r.type === 'track' && t.id === r.id)) uniq(t.id, `canción ${t.title}`);
     if (!exists(t.audio)) bad(`${t.title}: no existe el audio → ${t.audio}`);
   }
 }
+const trackIds = new Set(db.releases.flatMap((r) => r.tracks.map((t) => t.id)));
+for (const p of db.playlists || []) {
+  uniq(p.id, `playlist ${p.title}`);
+  if (!exists(p.cover)) bad(`${p.title}: no existe cover → ${p.cover}`);
+  p.tracks.forEach((id) => { if (!trackIds.has(id)) bad(`${p.title}: canción desconocida ${id}`); });
+}
+const plIds = new Set((db.playlists || []).map((p) => p.id));
+db.releases.forEach((r) => (r.alsoLike || []).forEach((id) => { if (!plIds.has(id)) bad(`${r.title}: alsoLike desconocido ${id}`); }));
 if (errors) { console.error(`\n${errors} problema(s).`); process.exit(1); }
 console.log(`✓ ${db.releases.length} lanzamientos, ${seen.size} IDs, todo en orden.`);

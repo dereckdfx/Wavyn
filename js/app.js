@@ -3,6 +3,7 @@ import { icon, hydrateIcons } from './icons.js';
 import { dominantColor, applyTint, DEFAULT_TINT, tintFromHex } from './color.js';
 import { player } from './player.js';
 import { saves, downloads, prefs } from './store.js';
+import { localAudio } from './localaudio.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -12,7 +13,7 @@ const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const isMobile = matchMedia('(max-width: 899px)');
 
 let db = { artists: [], releases: [] };
-const byRelease = new Map(), byTrack = new Map(), byArtist = new Map();
+const byRelease = new Map(), byTrack = new Map(), byArtist = new Map(), byPlaylist = new Map();
 
 const norm = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -35,7 +36,7 @@ function toast(msg) {
 
 /* ---------- piezas de HTML ---------- */
 const avatar = (a, cls = '') => `<span class="av ${cls}" style="--c1:${a.colors?.[0] || '#7a5cff'};--c2:${a.colors?.[1] || '#22d3ee'}" aria-hidden="true">${esc(a.name.replace(/^the\s+/i, '')[0].toUpperCase())}</span>`;
-const cover = (r, cls = '') => `<span class="cv ${cls}"><img src="${esc(r.cover)}" alt="" loading="lazy" decoding="async" draggable="false"></span>`;
+const cover = (r, cls = '') => `<span class="cv ${cls}"><img src="${esc(cls.includes('big') ? r.cover : r.coverSmall || r.cover)}" alt="" loading="lazy" decoding="async" draggable="false"></span>`;
 const artistLinks = (r) => { const as = relArtists(r); return as.length ? as.map((a) => `<a href="/artist/${a.id}">${esc(a.name)}</a>`).join('<span class="sep"> • </span>') : esc(r.artist); };
 const eq = '<span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>';
 
@@ -106,6 +107,7 @@ function releaseView(r, tr = null) {
   const moreDo = tr ? `data-do="menu-track" data-tid="${tr.id}"` : `data-do="menu-rel" data-rid="${r.id}"`;
   const playDo = tr ? `data-do="play-track" data-tid="${tr.id}" data-rid="${r.id}"` : `data-do="play-rel" data-rid="${r.id}"`;
   return `<article class="rel" data-rid="${r.id}" ${tr ? `data-tid="${tr.id}"` : ''}>
+    ${stickyBar(title, playDo)}
     <header class="hero">
       ${mediaHtml(r)}
       <div class="hero-scrim"></div>
@@ -132,10 +134,54 @@ function releaseView(r, tr = null) {
       </div>
       <div class="tracks">${tracksHead}${rows.map((t) => trackRow(r, t, r.tracks.indexOf(t))).join('')}</div>
       ${tr ? `<section class="shelf"><h2>${esc(r.type === 'track' ? 'Lanzamiento' : kindLabel(r) === 'Álbum' ? 'Del álbum' : 'Del lanzamiento')}</h2><div class="row-scroll">${card(r)}</div></section>` : `<p class="tot">${totalsText(r)}</p>`}
-      ${!tr && r.relatedVideos?.length ? `<section class="related"><h2 class="sec">Videos musicales relacionados</h2><div class="vcards">${r.relatedVideos.map((v, i) => `<button class="vcard" data-do="video" data-rid="${r.id}" data-i="${i}" aria-label="${esc(v.title)}, ${fmt(v.duration)}"><span class="vthumb" style="background-image:linear-gradient(180deg,rgba(0,0,0,.35),rgba(0,0,0,.7)),url('${esc(r.cover)}')"><span class="vbadge">${String(Math.floor(v.duration / 60)).padStart(2, '0')}:${String(v.duration % 60).padStart(2, '0')}</span><span class="vplay">${icon('play', 26)}</span></span><span class="vt">${esc(v.title)}</span></button>`).join('')}</div></section>` : ''}
-      <p class="foot-note">${esc(kindLabel(r))} • ${esc(fmtDate(r))}${r.placeholder ? '<br>Maqueta de diseño: portada generada y audio pendiente.' : ''}</p>
+      ${tr ? '' : relatedHtml(r)}
+      ${tr ? '' : alsoLikeHtml(r)}
+      ${tr ? '' : legalHtml(r)}
+      <p class="foot-note">${esc(kindLabel(r))} • ${esc(fmtDate(r))}${r.placeholder ? '<br>Maqueta de diseño de Wavyn.' : ''}</p>
     </div>
   </article>`;
+}
+const stickyBar = (title, playAttrs) => `<div class="sticky-bar"><button class="round-btn sb-back" data-do="back" aria-label="Atrás">${icon('chevron-left', 24)}</button><span class="sb-title">${esc(title)}</span><button class="play-btn a-play sm" ${playAttrs} aria-label="Reproducir"></button></div>`;
+const mmss = (n) => `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`;
+function relatedHtml(r) {
+  if (!r.relatedVideos?.length) return '';
+  return `<section class="related"><h2 class="sec">Videos musicales relacionados</h2><div class="vcards">${r.relatedVideos.map((v, i) => {
+    const a = byArtist.get(v.artistId); const sv = saves.has('v:' + v.id);
+    return `<article class="vcard" data-rid="${r.id}" data-i="${i}">
+      <div class="vthumb" style="background-image:url('${esc(v.poster || r.cover)}')">
+        <span class="vbadge">${mmss(v.duration)}</span>
+        <button class="vc-tap" data-do="video-play" data-rid="${r.id}" data-i="${i}" aria-label="Reproducir video: ${esc(v.title)}"></button>
+        <span class="vctrls">
+          <button class="vc-btn vc-save ${sv ? 'on' : ''}" data-do="video-save" data-vid="${v.id}" aria-pressed="${sv}" aria-label="${sv ? 'Quitar de guardados' : 'Guardar video'}">${icon(sv ? 'check-fill' : 'circle-plus', 24)}</button>
+          <button class="vc-btn vc-mute" data-do="video-mute" aria-pressed="true" aria-label="Activar sonido">${icon('volume-x', 24)}</button>
+          <button class="vc-btn vc-play" data-do="video-play" data-rid="${r.id}" data-i="${i}" aria-label="Reproducir video"><span class="vc-circ">${icon('play', 16)}</span></button>
+        </span>
+      </div>
+      <div class="vmeta">${a ? avatar(a, 'md') : ''}<span class="vtext"><b class="vt">${esc(v.title)}</b><span class="vs"><span class="vsa">${esc(v.artist)}</span><span class="vsd"> • ${esc(fmtDate(v))}</span></span></span>
+        <button class="icon-btn" data-do="video-menu" data-rid="${r.id}" data-i="${i}" aria-label="Más opciones del video">${icon('ellipsis', 22)}</button></div>
+    </article>`; }).join('')}</div></section>`;
+}
+function alsoLikeHtml(r) {
+  const pls = (r.alsoLike || []).map((id) => byPlaylist.get(id)).filter(Boolean);
+  if (!pls.length) return '';
+  return `<section class="also"><h2 class="sec">También te podría gustar</h2><div class="row-scroll pcards">${pls.map((p) => `<a class="pcard" href="/playlist/${p.id}" aria-label="Playlist ${esc(p.title)}"><span class="cv"><img src="${esc(p.cover)}" alt="" loading="lazy" decoding="async" draggable="false"></span><span class="pc-desc">${esc(p.desc)}</span></a>`).join('')}</div></section>`;
+}
+const legalHtml = (r) => (r.copyright || r.phonographic ? `<div class="legal">${r.copyright ? `<p>${esc(r.copyright)}</p>` : ''}${r.phonographic ? `<p>${esc(r.phonographic)}</p>` : ''}</div>` : '');
+
+function playlistView(pl) {
+  const list = pl.tracks.map((id) => byTrack.get(id)).filter(Boolean);
+  const mins = Math.max(1, Math.round(list.reduce((a, x) => a + (x.t.duration || 0), 0) / 60));
+  return `<article class="rel playlist-page" data-pid="${pl.id}">
+    ${stickyBar(pl.title, `data-do="play-playlist" data-pid="${pl.id}"`)}
+    <header class="hero">${mediaHtml(pl)}<div class="hero-scrim"></div>
+      <button class="round-btn back-fab" data-do="back" aria-label="Atrás">${icon('chevron-left', 26)}</button>
+      <div class="hero-text"><span class="kind d-only">Playlist</span><h1 class="h-title">${esc(pl.title)}</h1>
+        <div class="h-line"><span class="by"><span class="names">Wavyn</span></span><span class="h-meta d-only"><span class="sep"> • </span>${plural(list.length, 'canción', 'canciones')}, ${mins} min</span><span class="h-meta m-only">${esc(pl.desc)}</span></div></div></header>
+    <div class="rel-body"><div class="actions"><span class="grow"></span><button class="icon-btn lg a-shuffle" data-act="shuffle" aria-label="Aleatorio" aria-pressed="false">${icon('shuffle', 26)}</button><button class="play-btn a-play" data-do="play-playlist" data-pid="${pl.id}" aria-label="Reproducir"></button></div>
+      <p class="pl-desc d-only">${esc(pl.desc)}</p>
+      <div class="tracks">${tracksHead}${list.map((x, k) => trackRow(x.r, x.t, k, { thumb: true, queueCtx: 'pl:' + pl.id })).join('')}</div>
+      <p class="tot">${plural(list.length, 'canción', 'canciones')} • ${mins} min</p>
+    </div></article>`;
 }
 
 function likedTracks() { return saves.all().map((id) => byTrack.get(id)).filter(Boolean); }
@@ -228,17 +274,21 @@ function notFoundView() {
   return `<div class="page nf"><h1 class="page-title">No encontramos esa página</h1><p class="lead">El enlace no corresponde a ningún lanzamiento de Wavyn.</p><a class="pill-btn" href="/">Volver al inicio</a></div>`;
 }
 
+function setAccent(el, accent) {
+  if (accent) { el.style.setProperty('--accent', accent); el.style.setProperty('--on-accent', '#04150a'); }
+  else { el.style.removeProperty('--accent'); el.style.removeProperty('--on-accent'); }
+}
 /* ---------- enrutador ---------- */
 function parse(url) {
   const u = new URL(url, location.origin); const p = u.pathname.replace(/\/+$/, '') || '/';
-  const m = p.match(/^\/(track|album|artist)\/([^/]+)$/);
+  const m = p.match(/^\/(track|album|artist|playlist)\/([^/]+)$/);
   return { path: p, params: u.searchParams, kind: m?.[1], id: m?.[2] };
 }
 let navToken = 0;
 async function render({ scroll = true } = {}) {
   const token = ++navToken;
   const { path, params, kind, id } = parse(location.href);
-  let html = '', title = 'Wavyn', nav = '', bleed = false, tint = null, post = null, target = null;
+  let html = '', title = 'Wavyn', nav = '', bleed = false, tint = null, post = null, target = null, accent = null;
 
   if (path === '/') { html = homeView(); nav = 'home'; }
   else if (path === '/search') { html = searchView(); nav = 'search'; title = 'Buscar'; searchState = { q: params.get('q') || '', type: params.get('type') || '' }; post = () => { searchResults(); $('#mq') && ($('#mq').value = searchState.q); }; }
@@ -246,7 +296,10 @@ async function render({ scroll = true } = {}) {
   else if (path === '/liked') { html = likedView(); nav = 'library'; title = 'Canciones que te gustan'; bleed = true; tint = tintFromHex('#5b3df5'); }
   else if (path === '/create') { html = createView(); nav = 'create'; title = 'Crear'; }
   else if (kind && ID_RE.test(id)) {
-    if (kind === 'artist') {
+    if (kind === 'playlist') {
+      const pl = byPlaylist.get(id);
+      if (pl) { html = playlistView(pl); title = pl.title; bleed = true; tint = await Promise.race([dominantColor(pl.cover), new Promise((res) => setTimeout(() => res(null), 350))]); }
+    } else if (kind === 'artist') {
       const a = byArtist.get(id);
       if (a) { html = artistView(a); title = a.name; bleed = true; tint = tintFromHex(a.colors?.[0]); }
     } else {
@@ -256,7 +309,7 @@ async function render({ scroll = true } = {}) {
       if (r) {
         const canon = tr ? null : relUrl(r);
         if (canon && canon !== path) history.replaceState(history.state, '', canon + location.search);
-        html = releaseView(r, tr); title = `${tr ? tr.title : r.title} • ${tr ? tr.artist || r.artist : r.artist}`; bleed = true;
+        accent = r.accent; html = releaseView(r, tr); title = `${tr ? tr.title : r.title} • ${tr ? tr.artist || r.artist : r.artist}`; bleed = true;
         tint = await Promise.race([dominantColor(r.cover, r.color), new Promise((res) => setTimeout(() => res(null), 350))]);
         if (!tint) dominantColor(r.cover, r.color).then((c) => token === navToken && applyTint(main, c));
       }
@@ -267,6 +320,7 @@ async function render({ scroll = true } = {}) {
   document.title = title === 'Wavyn' ? 'Wavyn' : `${title} • Wavyn`;
   main.classList.toggle('bleed', bleed);
   applyTint(main, tint || DEFAULT_TINT);
+  setAccent(main, accent);
   closeMenu();
   view.innerHTML = html;
   view.className = 'view enter';
@@ -276,7 +330,7 @@ async function render({ scroll = true } = {}) {
   if (scroll) main.scrollTo(0, 0);
   main.classList.remove('scrolled');
   post && post();
-  syncAll();
+  syncAll(); updateSticky();
   initVideos();
   if (target) { const row = $(`.trow[data-tid="${target}"]`); row && (row.classList.add('target'), row.scrollIntoView({ block: 'center', behavior: reduceMotion.matches ? 'auto' : 'smooth' })); }
 }
@@ -374,6 +428,7 @@ function trackMenu(tid, anchor) {
     { icon: sv ? 'check-fill' : 'circle-plus', label: sv ? 'Quitar de Canciones que te gustan' : 'Guardar', fn: () => toggleSave(t.id) },
     { icon: 'queue', label: 'Agregar a la cola', fn: () => { player.enqueue([{ r, t }]); toast('Agregada a la cola'); } },
     { icon: dl ? 'down-fill' : 'download', label: dl ? 'Quitar descarga' : 'Descargar', fn: () => toggleDownload([{ r, t }]) },
+    ...(t.audio ? [] : [player.local.has(t.id) ? { icon: 'x', label: 'Quitar audio local', fn: () => removeLocalAudio(t.id) } : { icon: 'upload', label: 'Cargar audio desde tu dispositivo', fn: () => pickAudio(t.id) }]),
     ...artistItems(trackArtists(r, t)),
     ...(r.type === 'track' ? [] : [{ icon: 'music', label: 'Ir al lanzamiento', fn: () => navigate(relUrl(r)) }]),
     { icon: 'link', label: 'Compartir', fn: () => shareLink(`/track/${t.id}`, t.title) },
@@ -390,6 +445,42 @@ function relMenu(rid, anchor) {
   ], anchor, `${cover(r, 'sm')}<span><b>${esc(r.title)}</b><small>${esc(kindLabel(r))} • ${esc(r.artist)}</small></span>`);
 }
 
+function playVideo(btn) {
+  const card = btn.closest('.vcard'); const r = byRelease.get(card.dataset.rid); const v = r.relatedVideos[+card.dataset.i];
+  if (!v.video) { toast('Video pendiente: aún no hay archivo de video.'); return; }
+  const thumb = card.querySelector('.vthumb'); let vid = thumb.querySelector('video');
+  if (!vid) {
+    vid = document.createElement('video'); vid.src = v.video; vid.poster = v.poster || r.cover; vid.playsInline = true; vid.controls = true; vid.autoplay = true;
+    vid.muted = card.querySelector('.vc-mute').getAttribute('aria-pressed') === 'true'; vid.className = 'vid-el';
+    thumb.prepend(vid); thumb.classList.add('playing');
+  }
+  player.audio.pause(); vid.play().catch(() => {});
+}
+
+/* ---------- audio desde el dispositivo ---------- */
+const fileInput = $('#audio-file'); let loadTid = null;
+function pickAudio(tid) { if (!tid) return; loadTid = tid; fileInput.value = ''; fileInput.click(); }
+fileInput.addEventListener('change', async () => {
+  const f = fileInput.files[0]; const tid = loadTid; if (!f || !tid) return;
+  const x = byTrack.get(tid); if (!x) return;
+  const guess = f.type || ({ flac: 'audio/flac', m4a: 'audio/mp4', mp3: 'audio/mpeg', wav: 'audio/wav', ogg: 'audio/ogg', aac: 'audio/aac' }[f.name.split('.').pop().toLowerCase()] || '');
+  const maybe = guess ? player.audio.canPlayType(guess) : 'maybe';
+  let stored = true;
+  try { await localAudio.put(tid, f); } catch { stored = false; }
+  const old = player.local.get(tid); if (old) URL.revokeObjectURL(old);
+  player.local.set(tid, URL.createObjectURL(f));
+  const cur = player.current();
+  if (cur && cur.t.id === tid) player.reload(); else playTrack(x.r, x.t);
+  syncAll();
+  toast(!maybe ? 'Tu navegador quizá no reproduce este formato. Si falla, prueba con un archivo .m4a o .mp3.' : stored ? 'Audio cargado en este dispositivo' : 'Audio cargado solo para esta sesión (no se pudo guardar en el navegador)');
+});
+async function removeLocalAudio(tid) {
+  try { await localAudio.remove(tid); } catch {}
+  const u = player.local.get(tid); if (u) URL.revokeObjectURL(u);
+  player.local.delete(tid); player.stopIfCurrent(tid);
+  toast('Audio local quitado'); syncAll();
+}
+
 /* ---------- acciones de reproducción ---------- */
 function playRelease(r) {
   const cur = player.current();
@@ -402,6 +493,7 @@ function playTrack(r, t, ctx) {
   const cur = player.current();
   if (cur && cur.t.id === t.id && cur.r.id === r.id) return player.toggle();
   if (ctx?.startsWith('artist:')) { const a = byArtist.get(ctx.slice(7)); const list = topTracksOf(a).slice(0, 5); const k = list.findIndex((x) => x.t.id === t.id); return player.playQueue(list.map((x) => ({ r: x.r, t: x.t })), Math.max(0, k), { label: a.name, url: '/artist/' + a.id }); }
+  if (ctx?.startsWith('pl:')) { const pl = byPlaylist.get(ctx.slice(3)); const list = pl.tracks.map((id) => byTrack.get(id)).filter(Boolean).map((x) => ({ r: x.r, t: x.t })); const k = list.findIndex((x) => x.t.id === t.id); return player.playQueue(list, Math.max(0, k), { label: pl.title, url: '/playlist/' + pl.id }); }
   if (ctx === 'liked') { const list = likedTracks().map((x) => ({ r: x.r, t: x.t })); const k = list.findIndex((x) => x.t.id === t.id); return player.playQueue(list, Math.max(0, k), { label: 'Canciones que te gustan', url: '/liked' }); }
   if (ctx === 'search') { const q = norm(searchState.q.trim()); const list = db.releases.flatMap((rr) => rr.tracks.map((tt) => ({ r: rr, t: tt }))).filter((x) => norm(x.t.title).includes(q)); const k = list.findIndex((x) => x.t.id === t.id); return player.playQueue(list, Math.max(0, k), { label: 'Búsqueda', url: '/search' }); }
   const idx = r.tracks.findIndex((x) => x.id === t.id);
@@ -437,7 +529,12 @@ document.addEventListener('click', (e) => {
     case 'dl-track': { const x = byTrack.get(tid); x && toggleDownload([x]); break; }
     case 'dl-rel': { const r = byRelease.get(rid); r && toggleDownload(itemsOf(r)); break; }
     case 'play-liked': { const list = likedTracks().map((x) => ({ r: x.r, t: x.t })); if (!list.length) break; if (player.state.ctx.url === '/liked' && player.current()) { player.toggle(); break; } player.playQueue(list, player.state.shuffle ? Math.floor(Math.random() * list.length) : 0, { label: 'Canciones que te gustan', url: '/liked' }); break; }
-    case 'video': toast('Video pendiente: Dereck lo agregará pronto'); break;
+    case 'play-playlist': { const pl = byPlaylist.get(el.dataset.pid); const list = pl.tracks.map((id) => byTrack.get(id)).filter(Boolean).map((x) => ({ r: x.r, t: x.t })); const ctx = { label: pl.title, url: '/playlist/' + pl.id }; if (player.state.ctx.url === ctx.url && player.current()) { player.toggle(); break; } player.playQueue(list, player.state.shuffle ? Math.floor(Math.random() * list.length) : 0, ctx); break; }
+    case 'load-audio': pickAudio(tid); break;
+    case 'video-play': playVideo(el); break;
+    case 'video-mute': { const card = el.closest('.vthumb'); const on = el.getAttribute('aria-pressed') !== 'true'; el.setAttribute('aria-pressed', on); el.setAttribute('aria-label', on ? 'Activar sonido' : 'Silenciar'); el.innerHTML = icon(on ? 'volume-x' : 'volume-2', 24); const v = card.querySelector('video'); if (v) v.muted = on; break; }
+    case 'video-save': { const id = 'v:' + el.dataset.vid; const on = saves.toggle(id); el.classList.toggle('on', on); el.setAttribute('aria-pressed', on); el.innerHTML = icon(on ? 'check-fill' : 'circle-plus', 24); toast(on ? 'Video guardado' : 'Video quitado de guardados'); break; }
+    case 'video-menu': { const r = byRelease.get(rid); const v = r.relatedVideos[+el.dataset.i]; openMenu([{ icon: 'link', label: 'Compartir', fn: () => shareLink(relUrl(r), v.title) }, { icon: 'music', label: 'Ir al lanzamiento', fn: () => navigate(relUrl(r)) }], el, `<span class="cv sm"><img src="${esc(v.poster || r.cover)}" alt=""></span><span><b>${esc(v.title)}</b><small>${esc(v.artist)}</small></span>`); break; }
     case 'menu-track': trackMenu(tid, el); break;
     case 'menu-rel': relMenu(rid, el); break;
     case 'back': history.length > 1 ? history.back() : navigate('/'); break;
@@ -455,7 +552,8 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { if (!$('#menu').hidden) closeMenu(); else if ($('#fullnp').classList.contains('open')) closeFull(); }
   if (e.code === 'Space' && !e.target.closest('input,textarea,button,a,select,[role=menuitem]') && player.current()) { e.preventDefault(); player.toggle(); }
 });
-main.addEventListener('scroll', () => { main.classList.toggle('scrolled', main.scrollTop > (main.classList.contains('bleed') ? 220 : 8)); }, { passive: true });
+function updateSticky() { const t = $('.h-title', view), bar = $('.sticky-bar', view); const away = !!(t && bar) && t.getBoundingClientRect().bottom < (isMobile.matches ? 64 : 76); bar && bar.classList.toggle('show', away); main.classList.toggle('title-away', away); }
+main.addEventListener('scroll', () => { updateSticky(); main.classList.toggle('scrolled', main.scrollTop > (main.classList.contains('bleed') ? 220 : 8)); }, { passive: true });
 
 // Búsqueda (barra superior en escritorio, campo propio en móvil)
 function onSearchInput(val) {
@@ -489,16 +587,16 @@ function syncControls() {
   $$('[data-act=shuffle]').forEach((b) => { b.classList.toggle('on', s.shuffle); b.setAttribute('aria-pressed', s.shuffle); });
   $$('[data-act=repeat]').forEach((b) => { b.innerHTML = icon(s.repeat === 'one' ? 'repeat-1' : 'repeat', 22); b.classList.toggle('on', s.repeat !== 'off'); b.setAttribute('aria-pressed', s.repeat !== 'off'); b.setAttribute('aria-label', { off: 'Repetir', all: 'Repetir todo', one: 'Repetir una' }[s.repeat]); });
   $$('[data-act=prev],[data-act=next],[data-act=shuffle][class~="icon-btn"]').forEach((b) => { if (b.closest('.np,.fullnp')) b.disabled = !cur; });
-  $$('[data-bind=seek]').forEach((el) => (el.disabled = !cur || !cur.t.audio));
+  $$('[data-bind=seek]').forEach((el) => (el.disabled = !cur || !player.hasAudio()));
   const vl = s.muted || s.volume === 0 ? 'volume-x' : s.volume < 0.5 ? 'volume-1' : 'volume-2';
   $('#vol-btn').innerHTML = icon(vl, 22); $('#fn-vol').innerHTML = icon(vl, 22);
   $('#vol').value = Math.round((s.muted ? 0 : s.volume) * 100); $('#vol').style.setProperty('--p', (s.muted ? 0 : s.volume * 100) + '%');
-  ['np-pending', 'fn-pending'].forEach((id) => { const p = $('#' + id); p.hidden = !s.pending || !cur; p.innerHTML = s.pending ? `${icon('clock', 14)}<span>${esc(s.pending)}</span>` : ''; });
+  ['np-pending', 'fn-pending'].forEach((id) => { const p = $('#' + id); p.hidden = !s.pending || !cur; const act = cur && !cur.t.audio ? `<button class="pill-act" data-do="load-audio" data-tid="${cur.t.id}">${player.local.has(cur.t.id) ? 'Elegir otro archivo' : 'Cargar audio'}</button>` : ''; p.innerHTML = s.pending ? `${icon('clock', 14)}<span>${esc(s.pending)}</span>${act}` : ''; });
   $('#mini-artist').dataset.pending = s.pending ? '1' : '';
   $$('.hero .a-play, .a-play').forEach((b) => {
-    const rel = b.closest('.rel'); const rid = rel?.dataset.rid; const aid = rel?.dataset.aid; const tid = rel?.dataset.tid;
-    const mine = cur && (tid ? cur.t.id === tid : (rid && cur.r.id === rid && s.ctx.url === relUrl(cur.r)) || (aid && s.ctx.url === '/artist/' + aid) || (rel.classList.contains('liked-page') && s.ctx.url === '/liked'));
-    const on = !!(mine && s.playing); b.innerHTML = icon(on ? 'pause' : 'play', 28); b.setAttribute('aria-label', on ? 'Pausar' : 'Reproducir');
+    const rel = b.closest('.rel'); const rid = rel?.dataset.rid; const aid = rel?.dataset.aid; const tid = rel?.dataset.tid; const pid = rel?.dataset.pid;
+    const mine = cur && (pid ? s.ctx.url === '/playlist/' + pid : tid ? cur.t.id === tid : (rid && cur.r.id === rid && s.ctx.url === relUrl(cur.r)) || (aid && s.ctx.url === '/artist/' + aid) || (rel.classList.contains('liked-page') && s.ctx.url === '/liked'));
+    const on = !!(mine && s.playing); b.innerHTML = icon(on ? 'pause' : 'play', b.classList.contains('sm') ? 22 : 28); b.setAttribute('aria-label', on ? 'Pausar' : 'Reproducir');
   });
   document.body.classList.toggle('is-playing', s.playing);
 }
@@ -522,6 +620,7 @@ async function syncTrack() {
   if (!cur) return;
   const { r, t } = cur;
   const artist = t.artist || r.artist;
+  ['#np', '#mini', '#fullnp'].forEach((q) => setAccent($(q), r.accent));
   $('#np-cover').innerHTML = cover(r); $('#mini-cover').innerHTML = cover(r);
   $('#np-title').textContent = t.title; $('#np-title').href = relUrl(r);
   $('#np-artist').innerHTML = artistLinks(r);
@@ -542,7 +641,7 @@ function syncAll() { syncTrack(); syncControls(); syncTime(); markPlayingRows();
 player.subscribe((type) => {
   if (type === 'time') return syncTime();
   if (type === 'track') { syncAll(); return; }
-  if (type === 'pending') { toast('Audio pendiente: este lanzamiento aún no tiene archivo de audio.'); }
+  if (type === 'pending') { const s = player.state; toast(s.errorLocal ? 'No se pudo reproducir este archivo en tu navegador. Prueba con un archivo .m4a o .mp3 (el FLAC no funciona en todos los dispositivos).' : s.pending === 'Audio pendiente' ? 'Audio pendiente: aún no hay archivo. Puedes cargarlo desde tu dispositivo con ⋯ → Cargar audio.' : 'No se pudo reproducir el audio.'); }
   syncControls(); markPlayingRows(); syncTime();
 });
 
@@ -555,6 +654,7 @@ document.addEventListener('input', (e) => {
 document.addEventListener('change', (e) => { if (e.target.matches('[data-bind=seek]')) { player.seek(e.target.value / 1000); dragging = false; syncTime(); } });
 $('#vol-btn').addEventListener('click', () => player.toggleMute());
 $('#fn-vol').addEventListener('click', () => player.toggleMute());
+$('#mini-device').addEventListener('click', () => toast('Reproduciendo en este dispositivo'));
 $('#fn-link').addEventListener('click', () => { const c = player.current(); c && shareLink(`/track/${c.t.id}`, c.t.title); });
 $('#fn-more').addEventListener('click', (e) => { const c = player.current(); c && trackMenu(c.t.id, e.currentTarget); });
 
@@ -588,8 +688,10 @@ async function boot() {
     db = await res.json();
   } catch { view.innerHTML = '<div class="page"><h1 class="page-title">No pudimos cargar el catálogo</h1><p class="lead">Revisa tu conexión e inténtalo de nuevo.</p></div>'; return; }
   db.artists.forEach((a) => byArtist.set(a.id, a));
+  (db.playlists || []).forEach((p) => byPlaylist.set(p.id, p));
   db.releases.forEach((r) => { byRelease.set(r.id, r); r.tracks.forEach((t, i) => byTrack.set(t.id, { r, t, i })); });
-  const demo = db.releases[0]; saves.init(demo ? [demo.id, demo.tracks[0]?.id, demo.tracks[1]?.id].filter(Boolean) : []); downloads.init([]);
+  const demo = db.releases[0]; saves.init(demo ? [demo.id, demo.tracks[0]?.id, demo.tracks[1]?.id, demo.relatedVideos?.[0] && 'v:' + demo.relatedVideos[0].id].filter(Boolean) : []); downloads.init([]);
+  (await localAudio.all()).forEach(([id, v]) => byTrack.has(id) && player.local.set(id, URL.createObjectURL(v.blob)));
   renderSidebarLib();
   syncControls();
   await render({ scroll: false });

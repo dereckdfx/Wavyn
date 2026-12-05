@@ -27,12 +27,13 @@ function hexToRgb(hex) {
 }
 function derive([r, g, b]) {
   const [h, s] = rgbToHsl(r, g, b);
-  const sat = Math.max(0.35, Math.min(0.85, s));
+  const sat = Math.max(0.5, Math.min(0.78, s));
   return {
     base: [r, g, b].join(','),
     dark: hslToRgb(h, sat, 0.2).join(','),   // fondo del degradado y del mini reproductor
     mid: hslToRgb(h, sat, 0.3).join(','),
-    hi: hslToRgb(h, Math.min(0.9, sat + 0.05), 0.45).join(','), // botón de atrás, detalles
+    hi: hslToRgb(h, Math.min(0.9, sat + 0.05), 0.42).join(','), // parte alta del degradado, botón de atrás
+    mini: hslToRgb(h, Math.max(0.5, Math.min(0.8, sat)), 0.24).join(','), // mini reproductor
   };
 }
 export function fallbackColor(seedText = '') {
@@ -52,15 +53,19 @@ export function dominantColor(src, hint) {
         const ctx = c.getContext('2d', { willReadFrequently: true });
         ctx.drawImage(img, 0, 0, N, N);
         const d = ctx.getImageData(0, 0, N, N).data;
-        let R = 0, G = 0, B = 0, W = 0, r0 = 0, g0 = 0, b0 = 0;
+        // Histograma de tonos (12 sectores) ponderado por saturación: gana el color más "vivo" de la portada.
+        const bins = Array.from({ length: 12 }, () => ({ R: 0, G: 0, B: 0, W: 0 }));
+        let r0 = 0, g0 = 0, b0 = 0;
         for (let i = 0; i < d.length; i += 4) {
           const [r, g, b] = [d[i], d[i + 1], d[i + 2]]; r0 += r; g0 += g; b0 += b;
-          const [, s, l] = rgbToHsl(r, g, b);
-          const w = (s * s + 0.02) * (1 - Math.abs(2 * l - 1)) ** 1.5; // favorece colores vivos, ni muy claros ni muy oscuros
-          R += r * w; G += g * w; B += b * w; W += w;
+          const [h, s, l] = rgbToHsl(r, g, b);
+          const w = (s ** 3 + 0.003) * (1 - Math.abs(2 * l - 1)) ** 1.5;
+          const bin = bins[Math.floor(((h + 1 / 24) % 1) * 12)];
+          bin.R += r * w; bin.G += g * w; bin.B += b * w; bin.W += w;
         }
+        const best = bins.reduce((m, x) => (x.W > m.W ? x : m), bins[0]);
         const n = d.length / 4;
-        resolve(derive(W > 0.001 ? [R / W, G / W, B / W].map(Math.round) : [r0 / n, g0 / n, b0 / n].map(Math.round)));
+        resolve(derive(best.W > 0.02 ? [best.R / best.W, best.G / best.W, best.B / best.W].map(Math.round) : [r0 / n, g0 / n, b0 / n].map(Math.round)));
       } catch { fb(); }
     };
     img.onerror = fb;
@@ -74,23 +79,32 @@ export function applyTint(el, c) {
   el.style.setProperty('--tint-rgb', c.dark);
   el.style.setProperty('--tint-mid-rgb', c.mid);
   el.style.setProperty('--hi-rgb', c.hi);
+  el.style.setProperty('--mini-rgb', c.mini);
 }
 export const DEFAULT_TINT = derive([88, 80, 140]);
 
-// Devuelve una URL (blob) PNG de 512px de la portada para Media Session (iOS no acepta bien SVG).
+// Genera la portada en varios tamaños (para Media Session). Devuelve [{src, sizes, type}].
+const ART_SIZES = [96, 128, 192, 256, 384, 512];
 const artCache = new Map();
-export function artworkBlobUrl(src) {
+export function artworkSet(src) {
   if (artCache.has(src)) return artCache.get(src);
   const p = new Promise((resolve) => {
     const img = new Image();
-    img.onload = () => {
+    img.onload = async () => {
       try {
-        const c = document.createElement('canvas'); c.width = c.height = 512;
-        c.getContext('2d').drawImage(img, 0, 0, 512, 512);
-        c.toBlob((b) => resolve(b ? URL.createObjectURL(b) : src), 'image/png');
-      } catch { resolve(src); }
+        const out = [];
+        for (const n of ART_SIZES) {
+          const c = document.createElement('canvas'); c.width = c.height = n;
+          const ctx = c.getContext('2d'); ctx.imageSmoothingQuality = 'high';
+          const side = Math.min(img.naturalWidth || n, img.naturalHeight || n) || n;
+          ctx.drawImage(img, ((img.naturalWidth || n) - side) / 2, ((img.naturalHeight || n) - side) / 2, side, side, 0, 0, n, n);
+          const blob = await new Promise((res) => c.toBlob(res, 'image/jpeg', 0.9));
+          if (blob) out.push({ src: URL.createObjectURL(blob), sizes: `${n}x${n}`, type: 'image/jpeg' });
+        }
+        resolve(out);
+      } catch { resolve([]); }
     };
-    img.onerror = () => resolve(src);
+    img.onerror = () => resolve([]);
     img.src = src;
   });
   artCache.set(src, p);
