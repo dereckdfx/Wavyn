@@ -34,6 +34,7 @@ function derive([r, g, b]) {
     mid: hslToRgb(h, sat, 0.3).join(','),
     hi: hslToRgb(h, Math.min(0.9, sat + 0.05), 0.42).join(','), // parte alta del degradado, botón de atrás
     mini: hslToRgb(h, Math.max(0.5, Math.min(0.8, sat)), 0.24).join(','), // mini reproductor
+    lyr: hslToRgb(h, Math.max(0.78, Math.min(1, s + 0.1)), 0.45).join(','), // tarjeta de letra (color vivo)
   };
 }
 export function fallbackColor(seedText = '') {
@@ -80,6 +81,7 @@ export function applyTint(el, c) {
   el.style.setProperty('--tint-mid-rgb', c.mid);
   el.style.setProperty('--hi-rgb', c.hi);
   el.style.setProperty('--mini-rgb', c.mini);
+  el.style.setProperty('--lyr-rgb', c.lyr);
 }
 export const DEFAULT_TINT = derive([88, 80, 140]);
 

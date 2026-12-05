@@ -101,6 +101,21 @@ export const player = {
     state.order.push(...(state.shuffle ? shuffled(added) : added));
     emit('queue');
   },
+  // Cola "A continuación": lo que sigue después de la canción actual, en el orden de reproducción.
+  upNext() { return state.order.slice(state.pos + 1).map((qi, k) => ({ item: state.queue[qi], pos: state.pos + 1 + k })); },
+  moveUpNext(pos, dir) {
+    const to = pos + dir;
+    if (pos <= state.pos || to <= state.pos || to >= state.order.length) return;
+    [state.order[pos], state.order[to]] = [state.order[to], state.order[pos]]; emit('queue');
+  },
+  removeUpNext(pos) {
+    if (pos <= state.pos || pos >= state.order.length) return;
+    const qi = state.order[pos];
+    state.queue.splice(qi, 1);
+    state.order = state.order.filter((_, p) => p !== pos).map((i) => (i > qi ? i - 1 : i));
+    emit('queue');
+  },
+  playAt(pos) { if (pos < 0 || pos >= state.order.length) return; state.pos = pos; load(true); },
   toggle() {
     if (!current()) return;
     if (!srcOf(current())) { state.pending = 'Audio pendiente'; emit('state'); emit('pending'); return; }

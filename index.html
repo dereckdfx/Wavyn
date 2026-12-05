@@ -74,7 +74,10 @@
       </div>
     </div>
     <div class="np-right">
-      <span class="pending-pill" id="np-pending" hidden></span>
+      <span class="pending-pill" id="np-pending" data-pill hidden></span>
+      <button class="icon-btn" id="np-lyrics-btn" aria-label="Letra" data-icon="mic"></button>
+      <button class="icon-btn" id="np-queue-btn" aria-label="Cola" data-icon="queue"></button>
+      <button class="icon-btn" id="np-panel-btn" aria-label="Vista Reproduciendo" aria-pressed="false" data-icon="panel-right"></button>
       <button class="icon-btn" id="vol-btn" aria-label="Silenciar"></button>
       <input class="rng vol" id="vol" type="range" min="0" max="100" value="80" step="1" aria-label="Volumen">
     </div>
@@ -100,37 +103,32 @@
     <a class="tab" data-nav="create" href="/create"><span data-icon="plus"></span><span>Crear</span></a>
   </nav>
 
-  <!-- Reproduciendo (móvil, pantalla completa) -->
+  <!-- Reproduciendo (móvil, pantalla completa). El contenido lo dibuja js/np.js -->
   <section class="fullnp" id="fullnp" aria-label="Reproduciendo" aria-hidden="true" inert>
     <div class="fn-bg" id="fn-bg"></div>
-    <header class="fn-top">
-      <button class="round-btn flat" id="fn-close" aria-label="Cerrar reproductor" data-icon="chevron-down"></button>
-      <div class="fn-from"><small>Reproduciendo desde</small><strong id="fn-from"></strong></div>
-      <button class="round-btn flat" id="fn-more" aria-label="Más opciones" data-icon="ellipsis"></button>
-    </header>
-    <div class="fn-art" id="fn-art"></div>
-    <div class="fn-info">
-      <div class="fn-text"><a class="fn-title" id="fn-title" href="#"></a><a class="fn-artist" id="fn-artist" href="#"></a></div>
-      <button class="round-btn flat" id="fn-save" aria-label="Guardar canción"></button>
-    </div>
-    <span class="pending-pill" id="fn-pending" hidden></span>
-    <div class="fn-seek">
-      <input class="rng" type="range" min="0" max="1000" value="0" step="1" data-bind="seek" aria-label="Posición de la canción">
-      <div class="fn-times"><span class="time" data-bind="cur">0:00</span><span class="time" data-bind="dur">0:00</span></div>
-    </div>
-    <div class="fn-controls controls">
-      <button class="icon-btn" data-act="shuffle" aria-label="Aleatorio" aria-pressed="false" data-icon="shuffle"></button>
-      <button class="icon-btn big" data-act="prev" aria-label="Anterior" data-icon="skip-back"></button>
-      <button class="play-btn xl" data-act="toggle" aria-label="Reproducir"></button>
-      <button class="icon-btn big" data-act="next" aria-label="Siguiente" data-icon="skip-forward"></button>
-      <button class="icon-btn" data-act="repeat" aria-label="Repetir" aria-pressed="false"></button>
-    </div>
-    <div class="fn-foot">
-      <button class="icon-btn" id="fn-link" aria-label="Copiar enlace" data-icon="link"></button>
-      <button class="icon-btn" id="fn-vol" aria-label="Silenciar"></button>
-    </div>
+    <div class="fn-sticky" id="fn-sticky" aria-hidden="true"></div>
+    <div class="fn-scroll" id="fn-scroll"></div>
   </section>
 
+  <!-- Panel "Reproduciendo" (escritorio) -->
+  <aside class="npanel" id="npanel" aria-label="Reproduciendo ahora" hidden>
+    <header class="npanel-head"><strong id="npanel-from">Reproduciendo</strong><button class="icon-btn" id="npanel-close" aria-label="Cerrar panel" data-icon="x"></button></header>
+    <div class="npanel-body" id="npanel-body"></div>
+  </aside>
+
+  <!-- Letra a pantalla completa -->
+  <section class="lyrfull" id="lyrfull" aria-label="Letra" aria-hidden="true" inert></section>
+
+  <!-- Hoja genérica (agregar letra, créditos, cola) -->
+  <div class="sheet-wrap" id="sheet" hidden>
+    <div class="sheet-bd" data-sh="close"></div>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+      <header class="sheet-head"><h2 id="sheet-title"></h2><button class="icon-btn" data-sh="close" aria-label="Cerrar" data-icon="x"></button></header>
+      <div class="sheet-body" id="sheet-body"></div>
+    </div>
+  </div>
+
+  <input type="file" id="lrc-file" accept=".lrc,.txt,text/plain" hidden>
   <input type="file" id="audio-file" accept="audio/*,.flac,.m4a,.mp3,.wav,.ogg,.aac" hidden>
   <div class="menu" id="menu" role="menu" hidden></div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>

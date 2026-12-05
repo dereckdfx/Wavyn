@@ -3,10 +3,33 @@
     {
       "id": "t6zbZLsOK8uXtCZ4EIigMo",
       "name": "The Weeknd",
-      "bio": "Perfil de ejemplo para la maqueta de diseño de Wavyn.",
+      "bio": "Cantante, compositor y productor canadiense de pop y R&B. Mezcla sintetizadores nocturnos con melodías de estadio y ha convertido cada disco en un pequeño universo visual. Aquí es parte de la maqueta de Wavyn y este texto es de ejemplo, escrito por nosotros.",
       "colors": [
         "#3b0a0a",
         "#c1121f"
+      ],
+      "discover": [
+        {
+          "id": "uXK1TAnRxuvaAAa8b3vciV",
+          "title": "Wavyn Noticias: lo nuevo de The Weeknd",
+          "kind": "Episodio",
+          "source": "Wavyn Noticias",
+          "thumb": "/assets/discover/uXK1TAnRxuvaAAa8b3vciV.svg"
+        },
+        {
+          "id": "w1nk3I8km3EHwoXe4LHaub",
+          "title": "Detrás del sonido: cómo se arma un tema para una serie",
+          "kind": "Episodio",
+          "source": "Wavyn Podcast",
+          "thumb": "/assets/discover/w1nk3I8km3EHwoXe4LHaub.svg"
+        },
+        {
+          "id": "goh6VcOdbEJz9RllUNdDx3",
+          "title": "Cinco discos para entender el pop nocturno",
+          "kind": "Lista",
+          "source": "Wavyn Editorial",
+          "thumb": "/assets/discover/goh6VcOdbEJz9RllUNdDx3.svg"
+        }
       ]
     },
     {
@@ -76,7 +99,63 @@
           ],
           "duration": 244,
           "video": true,
-          "audio": "/assets/audio/kbdo75KkPItezTUHiawCCD.mp3"
+          "audio": "/assets/audio/kbdo75KkPItezTUHiawCCD.mp3",
+          "about": [
+            {
+              "text": "*One Of The Girls* forma parte del episodio 4 de *The Idol*. El tema gira en torno al control, el deseo y la dependencia, justo los temas que mueven la relación entre los personajes de la serie.",
+              "source": "Wavyn",
+              "sourceUrl": ""
+            },
+            {
+              "text": "La canción junta tres voces: *The Weeknd*, *JENNIE* y *Lily-Rose Depp*. Las tres aparecen en los créditos como artistas principales, y cada una aporta una cara distinta del mismo triángulo.",
+              "source": "Wavyn",
+              "sourceUrl": ""
+            }
+          ],
+          "credits": [
+            {
+              "artistId": "t6zbZLsOK8uXtCZ4EIigMo",
+              "name": "The Weeknd",
+              "roles": [
+                "Artista principal",
+                "Productor"
+              ]
+            },
+            {
+              "artistId": "0hTiukwhI6yjWGM6PSl0bW",
+              "name": "JENNIE",
+              "roles": [
+                "Artista principal"
+              ]
+            },
+            {
+              "artistId": "eaZJKhBs8QAYauZAA4p4Y7",
+              "name": "Lily-Rose Depp",
+              "roles": [
+                "Artista principal",
+                "Compositora",
+                "Letrista"
+              ]
+            }
+          ],
+          "relatedVideos": [
+            {
+              "id": "wKeRwoR3eKp8TKJWwOy8tA",
+              "title": "I Feel It Coming",
+              "artist": "The Weeknd, Daft Punk",
+              "duration": 272,
+              "poster": "/assets/posters/wKeRwoR3eKp8TKJWwOy8tA.svg",
+              "video": ""
+            },
+            {
+              "id": "CC4o8X6fRQ2QlxZTwvIR8Z",
+              "title": "After Hours",
+              "artist": "The Weeknd",
+              "duration": 361,
+              "poster": "/assets/posters/CC4o8X6fRQ2QlxZTwvIR8Z.svg",
+              "video": ""
+            }
+          ]
         },
         {
           "id": "ELcnk6KQh17pDFXzhKFr8T",
@@ -122,6 +201,11 @@
         "LpG68o9w1pwgPQA2dAyQyY",
         "aZ7yYy090G4dCRmHZatgdB",
         "cPlC1UAWPI3VATxLhvsLQC"
+      ],
+      "explore": [
+        "gj0dTzD69hcSTlKcvfqhuJ",
+        "c5q7jLPJtQDPPFyIMH4qoi",
+        "GDh6ecqA4aPppB2UcG1YCC"
       ]
     },
     {
@@ -273,6 +357,48 @@
         "ZhJIWQ3ZuBacV2QHDqTaLM",
         "V7dHvL1ymx9bnN0R5XqNYv",
         "iPhu2LWlB8XyLHKOlp3lHx"
+      ]
+    },
+    {
+      "id": "gj0dTzD69hcSTlKcvfqhuJ",
+      "title": "Canciones de The Weeknd",
+      "desc": "Sus temas en Wavyn, todos en un solo lugar.",
+      "cover": "/assets/covers/pl-LpG68o9w1pwgPQA2dAyQyY.svg",
+      "art": "/assets/explore/gj0dTzD69hcSTlKcvfqhuJ.svg",
+      "tracks": [
+        "kbdo75KkPItezTUHiawCCD",
+        "ELcnk6KQh17pDFXzhKFr8T",
+        "eABsGbMp5El6kydx98BvzW"
+      ]
+    },
+    {
+      "id": "c5q7jLPJtQDPPFyIMH4qoi",
+      "title": "Similar a The Weeknd",
+      "desc": "Sonidos nocturnos, sintetizadores y voces oscuras.",
+      "cover": "/assets/covers/pl-aZ7yYy090G4dCRmHZatgdB.svg",
+      "art": "/assets/explore/c5q7jLPJtQDPPFyIMH4qoi.svg",
+      "tracks": [
+        "V7dHvL1ymx9bnN0R5XqNYv",
+        "NfoxqVfTUVMSwj63UcRGSl",
+        "4RyrJgSYVPMLaTImmbnmCb",
+        "x4kYeKP27wmPcQ2OEMdCuJ",
+        "alG06DOA4AD80dN046ZMR0",
+        "nAb7u1sgBtzq67y6yTCX1d"
+      ]
+    },
+    {
+      "id": "GDh6ecqA4aPppB2UcG1YCC",
+      "title": "Similar a One Of The Girls",
+      "desc": "Para escuchar después de esta canción.",
+      "cover": "/assets/covers/pl-cPlC1UAWPI3VATxLhvsLQC.svg",
+      "art": "/assets/explore/GDh6ecqA4aPppB2UcG1YCC.svg",
+      "tracks": [
+        "ELcnk6KQh17pDFXzhKFr8T",
+        "eABsGbMp5El6kydx98BvzW",
+        "V7dHvL1ymx9bnN0R5XqNYv",
+        "NfoxqVfTUVMSwj63UcRGSl",
+        "4RyrJgSYVPMLaTImmbnmCb",
+        "x4kYeKP27wmPcQ2OEMdCuJ"
       ]
     }
   ]

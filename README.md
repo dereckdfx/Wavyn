@@ -95,11 +95,30 @@ Para agregar un artista nuevo, añádelo a `artists` (`id`, `name`, `bio`, `colo
 - **Media Session API**: título, artistas (todos, unidos por coma), álbum y portada en seis tamaños (96, 128, 192, 256, 384 y 512 px, generados con `<canvas>` a partir de la portada) en la pantalla de bloqueo y en audífonos. Acciones: play, pause, anterior, siguiente, `seekto`, `seekbackward`, `seekforward` y `setPositionState` (barra de progreso del sistema).
 - **Video disponible**: Media Session no tiene un campo para "hay video", así que en las canciones con `video: true` el campo *álbum* termina en "· ▶ Video disponible".
 - **Portada animada**: si el lanzamiento define `coverVideo`, se reproduce mudo y en bucle en la cabecera de la página y en la pantalla completa "Reproduciendo". **Limitación del sistema: la pantalla de bloqueo solo acepta imágenes estáticas** (iOS y Android ignoran el video en `artwork`), así que allí se usa siempre la portada fija como alternativa.
+- **Cómo cargar tu audio y tu letra en el iPhone**: abre Wavyn en Safari → entra a la canción → ⋯ → *Cargar audio desde tu dispositivo* (elige un .m4a o .mp3 desde Archivos) → abre Reproduciendo → *Agregar letra* → pega el LRC o elige el .lrc. Si quieres que funcione como app, usa Compartir → *Agregar a pantalla de inicio*.
 - **Cargar audio desde tu dispositivo**: si una canción está en "Audio pendiente", el menú "⋯" y el aviso ofrecen *Cargar audio desde tu dispositivo* (selector de archivos: FLAC, M4A, MP3…). El archivo se guarda **solo en ese navegador** (IndexedDB, por ID de canción) y se reproduce desde un `blob:`; no se sube a ningún servidor ni al repositorio. También hay *Quitar audio local*. Media Session funciona igual. Safari de iPhone puede no reproducir FLAC: si falla, la app sugiere usar M4A o MP3.
 - **Guardar**: el + de un álbum y de cada canción se vuelve ✓ (con el acento del lanzamiento), se recuerda en el navegador y llena *Tu biblioteca* (álbumes guardados) y *Canciones que te gustan* (`/liked`).
 - **Descargar**: baja el archivo de audio si ya existe; si el audio está pendiente, solo lo marca para descargar (insignia ↓ junto a la canción).
 - Los guardados, el volumen, el aleatorio y el repetir se recuerdan en el navegador (`localStorage`).
 - El color dominante de cada portada se calcula en el navegador con `<canvas>` y tiñe el degradado, el mini reproductor y la pantalla "Reproduciendo".
+
+## Reproduciendo (pantalla completa en móvil, panel en escritorio)
+
+Tocar el mini reproductor abre la pantalla **Reproduciendo**; deslizar hacia abajo (o la flecha ⌄) la cierra. En escritorio, el botón de panel (▯) de la barra inferior abre un panel equivalente a la derecha. Todo está en `js/np.js`, con el fondo teñido del color de la portada.
+
+De arriba abajo: barra fija al hacer scroll (título, artistas, ✓, play/pausa y línea de progreso) · "Cambiar a video" (si la canción tiene `video`) · título con marquesina · barra de progreso con tiempo transcurrido/restante · controles · **Letra** · **ADN de la canción** · **Acerca de la canción** · **Créditos** · **Videos relacionados** · **Descubre más** · **Explorar** · **Acerca del artista** · **A continuación** (con "Abrir cola": reordenar y quitar). El orden está en la constante `ORDER` de `js/np.js`.
+
+### Letra sincronizada (LRC) — Wavyn no incluye ninguna letra
+- Cada persona agrega la suya: **Agregar letra** (en la tarjeta vacía o en el menú ⋯ de la canción). Se pega texto en formato LRC (`[mm:ss.xx] texto`, también `[mm:ss]`, varias marcas por línea y `[offset:±ms]`; las líneas vacías son pausas) o se elige un archivo `.lrc`. Opcionalmente una **traducción** (otro LRC). Se guarda **solo en ese navegador** (IndexedDB, por ID de canción) y no se sube a ningún lado. **Quitar letra** la borra.
+- La línea actual se resalta y la tarjeta se desplaza sola; tocar una línea salta a ese momento; el botón de traducción muestra/oculta la segunda línea; el de expandir abre la letra a pantalla completa. La línea actual también se ve bajo la portada.
+- Para canciones propias (de Dereck) el catálogo puede traer su letra: campos `lyrics` y `lyricsTranslation` de la canción, con el texto LRC o una ruta (`/assets/lyrics/id.lrc`). **No pongas letras de terceros en el repositorio.**
+
+### Datos de las tarjetas (en `data/releases.json`)
+- Canción (`tracks[]`): `about` (lista de `{ text, source }`; `*texto*` resalta nombres), `credits` (`{ artistId, name, roles[] }`), `relatedVideos` (`{ id, title, artist, duration, poster, video }`), `video` y `videoUrl` (para "Cambiar a video").
+- Lanzamiento: `explore` (IDs de `playlists` para "Explorar"; su `art` es la imagen vertical).
+- Artista: `bio` y `discover` (`{ id, title, kind, source, thumb }`).
+- **Seguir**: se guarda en el navegador y los artistas seguidos aparecen en *Tu biblioteca*. El botón + de "Descubre más" también se recuerda.
+- Wavyn no inventa cifras (oyentes, rankings): solo muestra datos propios, como cuántas canciones hay en Wavyn.
 
 ## Desarrollo local
 
@@ -117,6 +136,8 @@ css/app.css           estilos (escritorio + móvil)
 js/app.js             enrutador, vistas e interfaz del reproductor
 js/player.js          HTML5 Audio, cola, aleatorio/repetir, Media Session
 js/localaudio.js      audio local del usuario (IndexedDB + blob:)
+js/np.js              pantalla Reproduciendo / panel de escritorio (tarjetas, hojas)
+js/lyrics.js          lector de LRC y letras locales (IndexedDB)
 js/color.js           color dominante de la portada (canvas)
 js/icons.js, store.js iconos SVG y almacenamiento local
 data/releases.json    catálogo: artistas y lanzamientos

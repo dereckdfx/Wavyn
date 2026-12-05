@@ -24,13 +24,17 @@ for (const r of db.releases) {
     if (!exists(t.audio)) bad(`${t.title}: no existe el audio → ${t.audio}`);
   }
 }
+for (const r of db.releases) for (const t of r.tracks) (t.relatedVideos || []).forEach((v) => { uniq(v.id, `video ${v.title}`); for (const f of ['poster', 'video']) if (!exists(v[f])) bad(`${v.title}: no existe ${f} → ${v[f]}`); });
+for (const a of db.artists || []) (a.discover || []).forEach((d) => { uniq(d.id, `descubre ${d.title}`); if (!exists(d.thumb)) bad(`${d.title}: no existe thumb → ${d.thumb}`); });
 const trackIds = new Set(db.releases.flatMap((r) => r.tracks.map((t) => t.id)));
 for (const p of db.playlists || []) {
   uniq(p.id, `playlist ${p.title}`);
   if (!exists(p.cover)) bad(`${p.title}: no existe cover → ${p.cover}`);
+  if (!exists(p.art)) bad(`${p.title}: no existe art → ${p.art}`);
   p.tracks.forEach((id) => { if (!trackIds.has(id)) bad(`${p.title}: canción desconocida ${id}`); });
 }
 const plIds = new Set((db.playlists || []).map((p) => p.id));
+db.releases.forEach((r) => (r.explore || []).forEach((id) => { if (!plIds.has(id)) bad(`${r.title}: explore desconocido ${id}`); }));
 db.releases.forEach((r) => (r.alsoLike || []).forEach((id) => { if (!plIds.has(id)) bad(`${r.title}: alsoLike desconocido ${id}`); }));
 if (errors) { console.error(`\n${errors} problema(s).`); process.exit(1); }
 console.log(`✓ ${db.releases.length} lanzamientos, ${seen.size} IDs, todo en orden.`);

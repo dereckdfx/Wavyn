@@ -25,3 +25,5 @@ function makeSet(key) {
 }
 export const saves = makeSet('wavyn:saved');          // álbumes/sencillos y canciones guardados
 export const downloads = makeSet('wavyn:downloads');  // canciones marcadas para descarga
+export const follows = makeSet('wavyn:follows');      // artistas que sigues (aparecen en Tu biblioteca)
+export const added = makeSet('wavyn:added');          // elementos agregados con + (p. ej. "Descubre más")
