@@ -7,7 +7,7 @@ import { loadLyrics, localLyrics, parseLRC, lineAt, systemLyricAt } from './lyri
 const ORDER = ['lyrics', 'dna', 'about', 'credits', 'videos', 'discover', 'explore', 'artist', 'next'];
 
 export function createNP(env) {
-  const { $, $$, esc, fmt, player, saves, follows, added, prefs, byArtist, byPlaylist, byTrack, navigate, toast, shareLink, trackMenu, relUrl, cover, avatar, isMobile, reduceMotion, closeFull, sync, refreshLibrary, pickAudio, artistColors, artistArtwork, artistBadge, creditsOf, songDnaUrl } = env;
+  const { $, $$, esc, fmt, player, saves, follows, added, prefs, byArtist, byPlaylist, byTrack, navigate, toast, shareLink, trackMenu, relUrl, cover, avatar, isMobile, reduceMotion, closeFull, sync, refreshLibrary, pickAudio, artistColors, artistArtwork, artistBadge, creditsOf, songDnaUrl, trackArtistLinks } = env;
   const full = $('#fullnp'), scroller = $('#fn-scroll'), sticky = $('#fn-sticky'), panel = $('#npanel'), pbody = $('#npanel-body');
   const lyrfull = $('#lyrfull'), sheet = $('#sheet'), sheetBody = $('#sheet-body');
   const app = $('#app');
@@ -122,12 +122,11 @@ export function createNP(env) {
 
   function build(mode) {
     const c = cur(); if (!c) return '';
-    const { r, t } = c; const artist = t.artist || r.artist;
+    const { r, t } = c;
     const f = mode === 'full';
     const motion = !!r.coverVideo && !(showVideo && t.video);
-    // En móvil el título y los artistas son texto (el área táctil de un enlace en línea sería muy chica); en escritorio son enlaces.
-    const links = artistsOf(r, t).map((a) => (f ? esc(a.name) : `<a href="/artist/${a.id}">${esc(a.name)}</a>`)).join(', ') || esc(artist);
-    const titleEl = f ? `<span class="fn-title">${esc(t.title)}</span>` : `<a class="fn-title" href="${relUrl(r)}">${esc(t.title)}</a>`;
+    const links = trackArtistLinks(r, t);
+    const titleEl = `<a class="fn-title" href="${relUrl(r)}">${esc(t.title)}</a>`;
     return `${motion ? '<div class="np-motion-stage">' : ''}${f ? `<header class="fn-top"><button class="round-btn flat" data-np="close" aria-label="Cerrar reproductor">${icon('chevron-down', 26)}</button><div class="fn-from"><small>Reproduciendo desde</small><strong>${esc(player.state.ctx.label || r.title)}</strong></div><button class="round-btn flat" data-np="more" aria-label="Más opciones">${icon('ellipsis', 24)}</button></header>` : ''}
     ${motion ? `<div class="fn-art np-motion-art" aria-hidden="true"><img src="${esc(r.cover)}" alt="" decoding="async">${reduceMotion.matches ? '' : `<video class="fn-video np-motion-video" src="${esc(r.coverVideo)}" poster="${esc(r.cover)}" muted loop playsinline preload="none"></video>`}</div>`
       : `<div class="fn-art ${showVideo && t.video ? 'is-video' : ''}" data-np="art">${artBox(r, t)}</div>`}
@@ -149,7 +148,7 @@ export function createNP(env) {
   function stickyHtml() {
     const c = cur(); if (!c) return '';
     const { r, t } = c;
-    return `<div class="fs-text"><b>${esc(t.title)}</b><span>${esc(t.artist || r.artist)}</span></div>
+    return `<div class="fs-text"><b><a href="${relUrl(r)}">${esc(t.title)}</a></b><span class="fs-artist">${trackArtistLinks(r, t)}</span></div>
       <button class="round-btn flat np-save" data-do="save-track" data-tid="${t.id}" aria-label="Guardar canción"></button>
       <button class="round-btn flat" data-act="toggle" aria-label="Reproducir"></button><span class="fs-prog"><i></i></span>`;
   }
@@ -342,7 +341,7 @@ export function createNP(env) {
     lyrfull.dataset.track = c.t.id;
     lyrfull.innerHTML = `<header class="lf-top">
       <button class="round-btn flat" data-np="lyr-close" aria-label="Cerrar letra">${icon('chevron-down', 25)}</button>
-      <div class="lf-meta"><b>${esc(c.t.title)}</b><small>${esc(c.t.artist || c.r.artist)}</small></div>
+      <div class="lf-meta"><b><a href="${relUrl(c.r)}">${esc(c.t.title)}</a></b><small>${trackArtistLinks(c.r, c.t)}</small></div>
       <button class="round-btn flat" data-np="lyr-more" aria-label="Más opciones de la letra">${icon('ellipsis', 23)}</button></header>
       <div class="lf-scroll"><div class="lf-lines${lyr.synced ? ' is-synced' : ''}">${lyrLines(true)}</div></div>
       <footer class="lf-foot">

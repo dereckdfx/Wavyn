@@ -40,7 +40,7 @@ function toast(msg) {
 /* ---------- piezas de HTML ---------- */
 const avatar = (a, cls = '') => `<span class="av ${cls}" style="--c1:${a.colors?.[0] || '#7a5cff'};--c2:${a.colors?.[1] || '#22d3ee'}" aria-hidden="true">${esc(a.name.replace(/^the\s+/i, '')[0].toUpperCase())}</span>`;
 const cover = (r, cls = '') => `<span class="cv ${cls}"><img src="${esc(cls.includes('big') ? r.cover : r.coverSmall || r.cover)}" alt="" loading="lazy" decoding="async" draggable="false"></span>`;
-const artistLinks = (r) => { const as = relArtists(r); return as.length ? as.map((a) => `<a href="/artist/${a.id}">${esc(a.name)}</a>`).join('<span class="sep"> • </span>') : esc(r.artist); };
+const trackArtistLinks = (r, t) => linksOf(trackArtists(r, t), t.artist || r.artist);
 const eq = '<span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>';
 
 function card(r) {
@@ -590,7 +590,12 @@ document.addEventListener('click', (e) => {
     const href = a.getAttribute('href');
     if (href && href.startsWith('/') && !href.startsWith('//')) {
       e.preventDefault();
-      if (a.closest('#fullnp')) { closeFull().then(() => navigate(href)); } else navigate(href);
+      if (a.closest('#fullnp, #lyrfull')) {
+        if (np.lyrFullOpen()) np.closeLyrFull();
+        closeFull().then(() => navigate(href)).then(() => view.focus({ preventScroll: true }));
+      } else {
+        navigate(href);
+      }
       return;
     }
     if (href === '#') e.preventDefault();
@@ -674,7 +679,7 @@ $('#q').addEventListener('focus', () => { if (!isMobile.matches && parse(locatio
 /* ---------- pantalla "Reproduciendo" y panel de escritorio (js/np.js) ---------- */
 const np = createNP({
   $, $$, esc, fmt, player, saves, follows, added, prefs, byArtist, byPlaylist, byTrack, navigate, toast, shareLink, trackMenu, relUrl, cover, avatar,
-  isMobile, reduceMotion, refreshLibrary, pickAudio, artistColors, artistArtwork, artistBadge, creditsOf, songDnaUrl,
+  isMobile, reduceMotion, refreshLibrary, pickAudio, artistColors, artistArtwork, artistBadge, creditsOf, songDnaUrl, trackArtistLinks,
   closeFull: () => closeFull(),
   sync: () => { syncControls(); syncTime(); syncSaves(); },
 });
@@ -728,12 +733,13 @@ async function syncTrack() {
   $('#mini').hidden = !cur;
   if (!cur) return;
   const { r, t } = cur;
-  const artist = t.artist || r.artist;
   ['#np', '#mini', '#fullnp', '#npanel', '#lyrfull', '#sheet'].forEach((q) => setAccent($(q), r.accent));
   $('#np-cover').innerHTML = cover(r); $('#mini-cover').innerHTML = cover(r);
   $('#np-title').textContent = t.title; $('#np-title').href = relUrl(r);
-  $('#np-artist').innerHTML = artistLinks(r);
-  $('#mini-title').textContent = t.title; $('#mini-artist').textContent = artist;
+  const artists = trackArtistLinks(r, t);
+  $('#np-artist').innerHTML = artists;
+  $('#mini-title').textContent = t.title; $('#mini-title').href = relUrl(r);
+  $('#mini-artist').innerHTML = artists;
   if (key !== lastTrackKey) {
     lastTrackKey = key;
     const c = await dominantColor(r.cover, r.color);
