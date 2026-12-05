@@ -740,10 +740,10 @@ async function syncTrack() {
   const { r, t } = cur;
   ['#np', '#mini', '#fullnp', '#npanel', '#lyrfull', '#sheet'].forEach((q) => setAccent($(q), r.accent));
   $('#np-cover').innerHTML = cover(r); $('#mini-cover').innerHTML = cover(r);
-  $('#np-title').textContent = t.title; $('#np-title').href = relUrl(r);
+  $('#np-title').textContent = t.title;
   const artists = trackArtistLinks(r, t);
   $('#np-artist').innerHTML = artists;
-  $('#mini-title').textContent = t.title; $('#mini-title').href = relUrl(r);
+  $('#mini-title').textContent = t.title;
   $('#mini-artist').innerHTML = artists;
   if (key !== lastTrackKey) {
     lastTrackKey = key;
@@ -753,7 +753,18 @@ async function syncTrack() {
 }
 function syncAll() { syncTrack(); syncControls(); syncTime(); markPlayingRows(); syncSaves(); syncDownloads(); }
 
+function restoreLastTrack(id) {
+  const entry = byTrack.get(id);
+  if (!entry || player.current()?.t.id === id) return;
+  const { r, i } = entry;
+  player.playQueue(itemsOf(r), i, { label: r.title, url: relUrl(r) }, { autoplay: false });
+}
+
 player.subscribe((type) => {
+  if (type === 'listened') {
+    prefs.set('lastTrack', player.current().t.id);
+    return;
+  }
   if (type === 'time') { np.onPlayer('time'); return syncTime(); }
   if (type === 'queue') np.onPlayer('queue');
   if (type === 'track') { syncAll(); np.onTrack(); return; }
@@ -803,6 +814,7 @@ async function boot() {
   db.releases.forEach((r) => { byRelease.set(r.id, r); r.tracks.forEach((t, i) => byTrack.set(t.id, { r, t, i })); });
   const demo = db.releases[0]; saves.init(demo ? [demo.id, demo.tracks[0]?.id, demo.tracks[1]?.id, demo.relatedVideos?.[0] && 'v:' + demo.relatedVideos[0].id].filter(Boolean) : []); downloads.init([]); follows.init(db.artists.filter((a) => a.name === 'JENNIE' || a.name === 'Dereck DFX').map((a) => a.id)); added.init([]);
   (await localAudio.all()).forEach(([id, v]) => byTrack.has(id) && player.local.set(id, URL.createObjectURL(v.blob)));
+  restoreLastTrack(prefs.get('lastTrack', null));
   renderSidebarLib();
   syncControls();
   await render({ scroll: false });
