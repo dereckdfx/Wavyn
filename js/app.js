@@ -204,40 +204,54 @@ function topTracksOf(a) {
 }
 const artistColors = (a) => `--c1:${esc(a.colors?.[0] || '#7a5cff')};--c2:${esc(a.colors?.[1] || '#22d3ee')}`;
 const artistBadge = () => `<span class="wavyn-verified">${icon('check-fill', 18)}<span>Verificado por Wavyn</span></span>`;
-function artistImage(a) {
-  if (a.image) return a.image;
-  // Use existing catalog art only if it features this profile's lead artist.
-  if (a.id === 't6zbZLsOK8uXtCZ4EIigMo') return byRelease.get('neZVkR0kpBJjoL4HdGadhq')?.cover || '';
-  return '';
-}
+const artistImage = (a) => a.image || '';
 function artistArtwork(a) {
   const src = artistImage(a);
-  return src ? `<img class="artist-photo" src="${esc(src)}" alt="" decoding="async">`
+  return src ? `<img class="artist-photo" src="${esc(src)}" alt="" decoding="async" referrerpolicy="no-referrer">`
     : `<span class="artist-monogram" aria-hidden="true">${esc(a.name.replace(/^the\s+/i, '').slice(0, 1).toUpperCase())}</span>`;
+}
+function artistLiked(a, all) {
+  const songs = all.filter(({t}) => saves.has(t.id)), albums = new Set(songs.map(({r}) => r.id));
+  if (!songs.length) return '';
+  const src = artistImage(a);
+  return `<details class="profile-liked"><summary><span class="profile-liked-avatar">${src ? `<img src="${esc(src)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : avatar(a)}<span aria-hidden="true">${icon('heart', 15)}</span></span>
+    <span class="profile-liked-text"><b>Te gusta</b><small>${plural(songs.length, 'canción', 'canciones')} • ${plural(albums.size, 'lanzamiento', 'lanzamientos')} • ${esc(a.name)}</small></span></summary>
+    <div class="tracks">${songs.map((x, k) => trackRow(x.r, x.t, k, { thumb: true, queueCtx: 'artist:' + a.id })).join('')}</div></details>`;
 }
 function artistView(a) {
   const rels = db.releases.filter((r) => (r.artistIds || []).includes(a.id) || r.tracks.some((t) => (t.artistIds || []).includes(a.id)));
   const all = topTracksOf(a), top = all.slice(0, 5), following = follows.has(a.id);
   const count = plural(all.length, 'canción', 'canciones') + ' en Wavyn';
+  const first = top[0]?.r || rels[0], videos = rels.filter((r) => r.relatedVideos?.length);
   return `<article class="rel artist-page" data-aid="${a.id}">
-    <header class="hero artist-hero profile-hero" style="${artistColors(a)}">
+    <header class="hero artist-hero profile-hero${artistImage(a) ? ' has-portrait' : ''}" style="${artistColors(a)}">
       <div class="hero-media art-bg">${artistArtwork(a)}</div><div class="hero-scrim"></div>
       <button class="round-btn back-fab" data-do="back" aria-label="Atrás">${icon('chevron-left', 26)}</button>
-      <div class="hero-text">${artistBadge()}<h1 class="h-title">${esc(a.name)}</h1><div class="h-line"><span class="h-meta">${count}</span></div></div>
+      <div class="hero-text"><h1 class="h-title">${esc(a.name)}</h1>${artistBadge()}</div>
     </header>
     <div class="rel-body profile-body">
+      <p class="profile-listeners">${count}</p>
       <div class="actions profile-actions">
+        ${first ? `<a class="stack-thumb profile-release-link" href="${relUrl(first)}" aria-label="Ver ${esc(first.title)}">${cover(first, 'st')}</a>` : ''}
         <button class="follow-btn" data-do="follow-profile" data-aid="${a.id}" aria-pressed="${following}">${following ? 'Siguiendo' : 'Seguir'}</button>
-        <button class="icon-btn" data-do="share-profile" data-aid="${a.id}" aria-label="Compartir perfil">${icon('share', 22)}</button>
+        <button class="icon-btn" data-do="menu-profile" data-aid="${a.id}" aria-label="Más opciones del artista">${icon('ellipsis', 23)}</button>
         <span class="grow"></span><button class="icon-btn lg a-shuffle" data-act="shuffle" aria-label="Aleatorio" aria-pressed="false">${icon('shuffle', 26)}</button>
         <button class="play-btn a-play" data-do="play-artist" data-aid="${a.id}" aria-label="Reproducir" ${all.length ? '' : 'disabled'}></button>
       </div>
-      ${top.length ? `<section class="profile-popular"><h2 class="sec">Populares</h2><div class="tracks">${top.map((x, k) => trackRow(x.r, x.t, k, { thumb: true, queueCtx: 'artist:' + a.id })).join('')}</div></section>` : '<p class="empty">Todavía no hay canciones en este perfil.</p>'}
-      ${rels.length ? `<section class="shelf"><h2>Discografía</h2><div class="row-scroll">${rels.map(card).join('')}</div></section>` : ''}
-      <section class="profile-about" style="${artistColors(a)}">
-        <div class="profile-about-art">${artistArtwork(a)}<h2>Acerca del artista</h2></div>
-        <div class="profile-about-copy"><h3>${esc(a.name)}</h3>${artistBadge()}<small>${count}</small>${a.bio ? `<p>${esc(a.bio)}</p>` : ''}</div>
-      </section>
+      <div class="profile-tabs" role="group" aria-label="Contenido del artista">
+        ${[['music', 'Música'], ['video', 'Video'], ['merch', 'Merch']].map(([k, label]) => `<button type="button" data-do="profile-tab" data-section="${k}" aria-pressed="${k === 'music'}" aria-controls="profile-${k}">${label}</button>`).join('')}
+      </div>
+      <div id="profile-music" data-profile-panel="music">
+        <div class="profile-liked-slot">${artistLiked(a, all)}</div>
+        ${top.length ? `<section class="profile-popular"><h2 class="sec">Populares</h2><div class="tracks">${top.map((x, k) => trackRow(x.r, x.t, k, { thumb: true, queueCtx: 'artist:' + a.id })).join('')}</div></section>` : '<p class="empty">Todavía no hay canciones en este perfil.</p>'}
+        ${rels.length ? `<section class="shelf"><h2>Discografía</h2><div class="row-scroll">${rels.map(card).join('')}</div></section>` : ''}
+        <section class="profile-about" style="${artistColors(a)}">
+          <div class="profile-about-art">${artistArtwork(a)}<h2>Acerca del artista</h2></div>
+          <div class="profile-about-copy"><h3>${esc(a.name)}</h3>${artistBadge()}<small>${count}</small>${a.bio ? `<p>${esc(a.bio)}</p>` : ''}</div>
+        </section>
+      </div>
+      <div id="profile-video" data-profile-panel="video" hidden>${videos.length ? videos.map(relatedHtml).join('') : '<p class="empty">Todavía no hay videos de este artista en Wavyn.</p>'}</div>
+      <div id="profile-merch" data-profile-panel="merch" hidden><p class="empty">Todavía no hay merch de este artista en Wavyn.</p></div>
     </div></article>`;
 }
 
@@ -413,6 +427,9 @@ function toggleSave(id) {
   const on = saves.toggle(id);
   const x = byTrack.get(id);
   toast(on ? (x && x.r.id !== id ? 'Agregada a Canciones que te gustan' : 'Guardado en Tu biblioteca') : 'Quitado de Tu biblioteca');
+  const artistPage = $('.artist-page', view), slot = artistPage && $('.profile-liked-slot', artistPage);
+  const artist = artistPage && byArtist.get(artistPage.dataset.aid);
+  if (artist && slot) { const wasOpen = !!$('details[open]', slot); slot.innerHTML = artistLiked(artist, topTracksOf(artist)); if (wasOpen && $('details', slot)) $('details', slot).open = true; }
   syncAll(); refreshLibrary();
   if (parse(location.href).path === '/liked') render({ scroll: false });
 }
@@ -557,7 +574,13 @@ document.addEventListener('click', (e) => {
       break;
     }
     case 'follow-profile': { const a = byArtist.get(el.dataset.aid); if (!a) break; const on = follows.toggle(a.id); refreshLibrary(); np.render(); toast(on ? `Sigues a ${a.name}` : 'Dejaste de seguir'); break; }
-    case 'share-profile': { const a = byArtist.get(el.dataset.aid); if (a) shareLink('/artist/' + a.id, a.name); break; }
+    case 'menu-profile': { const a = byArtist.get(el.dataset.aid); if (a) openMenu([{ icon: 'link', label: 'Compartir perfil', fn: () => shareLink('/artist/' + a.id, a.name) }], el, `<span><b>${esc(a.name)}</b><small>Verificado por Wavyn</small></span>`); break; }
+    case 'profile-tab': {
+      const page = el.closest('.artist-page'), section = el.dataset.section;
+      $$('[data-profile-panel]', page).forEach((node) => { node.hidden = node.dataset.profilePanel !== section; });
+      $$('[data-do=profile-tab]', page).forEach((button) => button.setAttribute('aria-pressed', button === el));
+      break;
+    }
     case 'play-artist': { const a = byArtist.get(el.dataset.aid); if (!a) break; const list = topTracksOf(a); if (!list.length) break; const ctx = { label: a.name, url: '/artist/' + a.id }; if (player.state.ctx.url === ctx.url && player.current()) return player.toggle(); player.playQueue(list.map((x) => ({ r: x.r, t: x.t })), player.state.shuffle ? Math.floor(Math.random() * list.length) : 0, ctx); break; }
     case 'save-track': toggleSave(tid); break;
     case 'save-rel': toggleSave(rid); break;

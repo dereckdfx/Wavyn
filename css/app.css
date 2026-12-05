@@ -838,3 +838,56 @@ body.is-playing .q-row.now .eq i { animation: eq 1.5s ease-in-out infinite; }
 }
 
 .track-lyrics-link { display: inline-flex; align-items: center; gap: 8px; margin-top: 12px; }
+
+/* El perfil de artista no usa el recorte horizontal de una portada. */
+.artist-page { --accent: #23d765; --on-accent: #06140b; }
+.profile-hero.has-portrait .art-bg { background: #efecee; }
+.profile-hero.has-portrait .artist-photo { object-fit: contain; object-position: center top; }
+.profile-hero .hero-scrim { background: linear-gradient(to top, #000b 0%, #0004 15%, transparent 38%); }
+.profile-hero .h-title { margin: 0 0 10px; }
+.profile-hero .wavyn-verified { margin: 0; }
+.artist-page .wavyn-verified svg { color: #c0f1d5; }
+.profile-listeners { color: #b3b3b3; font-size: 14px; padding: 10px 0 2px; margin: 0; }
+.profile-actions { padding: 6px 0 5px; gap: 8px; }
+.profile-actions .profile-release-link { order: 0; display: block; flex: 0 0 auto; margin: 0 10px 0 0; }
+.profile-actions .follow-btn { order: 1; }
+.profile-actions > .icon-btn:not(.a-shuffle) { order: 2; }
+.profile-actions .grow { order: 3; }
+.profile-actions .a-shuffle { order: 4; }
+.profile-actions .a-play { order: 5; }
+.profile-tabs { display: flex; align-items: center; gap: 22px; margin: 2px 0 22px; }
+.profile-tabs button { position: relative; min-height: 45px; color: #b3b3b3; font-weight: 550; }
+.profile-tabs button[aria-pressed=true] { color: #fff; font-weight: 800; }
+.profile-tabs button[aria-pressed=true]::after { content: ''; position: absolute; inset: auto 0 0; height: 2px; border-radius: 99px; background: var(--accent); }
+.profile-liked { margin: 0 0 22px; }
+.profile-liked summary { display: flex; min-height: 62px; align-items: center; gap: 12px; list-style: none; cursor: pointer; }
+.profile-liked summary::-webkit-details-marker { display: none; }
+.profile-liked-avatar { width: 44px; height: 44px; border-radius: 50%; position: relative; display: grid; place-items: center; flex: none; }
+.profile-liked-avatar img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.profile-liked-avatar > span:not(.av) { display: grid; place-items: center; position: absolute; bottom: -2px; right: -2px; width: 21px; height: 21px; border-radius: 50%; background: #121212; color: var(--accent); }
+.profile-liked-avatar svg { fill: currentColor; }
+.profile-liked-text { display: grid; gap: 5px; }
+.profile-liked-text small { color: #b3b3b3; font-size: 13px; }
+.profile-popular .trow .cv { width: 44px; height: 44px; }
+.profile-about-art .artist-photo, .art-img .artist-photo { object-position: center 27%; }
+@media (min-width: 900px) {
+  .profile-hero.has-portrait .artist-photo { object-position: center top; }
+  .profile-hero.has-portrait .hero-scrim { background: linear-gradient(90deg,#000b,transparent 75%), linear-gradient(0deg,#000a,transparent 40%); }
+}
+@media (max-width: 899px) {
+  .profile-hero { min-height: 0; aspect-ratio: 707 / 742; padding: 0 14px 12px; }
+  .profile-hero.has-portrait .artist-photo { object-fit: cover; object-position: center top; }
+  .profile-hero .h-title { display: block; overflow: visible; font-size: clamp(33px, 10.65vw, 68px); line-height: 1.02; margin: 0 0 9px; }
+  .profile-hero .back-fab { left: 15px; top: calc(env(safe-area-inset-top, 0px) + 13px); width: 40px; height: 40px; background: #53535b69; }
+  .profile-body { padding-inline: 14px; }
+  .profile-actions { padding-top: 5px; }
+  .profile-actions .follow-btn { min-width: 67px; min-height: 31px; padding: 0 13px; font-size: 12px; }
+  .profile-actions .a-play { width: 44px; height: 44px; margin-left: 0; }
+  .profile-actions .a-shuffle { width: 40px; }
+  .profile-actions .profile-release-link .cv { width: 27px; height: 34px; border: 2px solid #a7a7a7; }
+  .profile-actions .profile-release-link { width: 29px; height: 36px; }
+  .profile-actions .profile-release-link::before { width: 27px; height: 31px; }
+  .profile-tabs { margin-bottom: 20px; }
+  .profile-popular .trow .tnum { display: grid; }
+  .profile-popular .trow { grid-template-columns: 18px minmax(0, 1fr) auto auto; }
+}
