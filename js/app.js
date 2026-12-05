@@ -4,6 +4,7 @@ import { dominantColor, applyTint, DEFAULT_TINT, tintFromHex } from './color.js'
 import { player } from './player.js';
 import { saves, downloads, prefs, follows, added } from './store.js';
 import { localAudio } from './localaudio.js';
+import { initAccount } from './account.js';
 import { createNP } from './np.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -279,6 +280,7 @@ function renderSidebarLib() { $('#lib-chips').innerHTML = LIB_FILTERS.map(([k, l
 
 function libraryView() {
   return `<div class="page"><div class="m-head"><span class="avatar-me" aria-hidden="true">D</span><h1 class="page-title">Tu biblioteca</h1></div><h1 class="page-title d-only">Tu biblioteca</h1>
+    <button class="pill-btn" data-do="cloud-account" hidden>Cuenta WAVYN</button>
     <div id="lib-view-chips">${chipsRow(LIB_FILTERS, libFilter, 'lib-filter')}</div><div class="lib-grid" id="lib-view-list">${libListHtml('wide')}</div></div>`;
 }
 function createView() {
@@ -408,6 +410,8 @@ async function render({ scroll = true } = {}) {
   main.classList.remove('scrolled');
   post && post();
   syncAll(); updateSticky();
+  const account = $('[data-do=cloud-account]', view);
+  if (account) account.hidden = $('#account-open').hidden;
   initVideos();
   if (target) { const row = $(`.trow[data-tid="${target}"]`); row && (row.classList.add('target'), row.scrollIntoView({ block: 'center', behavior: reduceMotion.matches ? 'auto' : 'smooth' })); }
 }
@@ -639,6 +643,7 @@ document.addEventListener('click', (e) => {
     case 'video-mute': { const card = el.closest('.vthumb'); const on = el.getAttribute('aria-pressed') !== 'true'; el.setAttribute('aria-pressed', on); el.setAttribute('aria-label', on ? 'Activar sonido' : 'Silenciar'); el.innerHTML = icon(on ? 'volume-x' : 'volume-2', 24); const v = card.querySelector('video'); if (v) v.muted = on; break; }
     case 'video-save': { const id = 'v:' + el.dataset.vid; const on = saves.toggle(id); el.classList.toggle('on', on); el.setAttribute('aria-pressed', on); el.innerHTML = icon(on ? 'check-fill' : 'circle-plus', 24); toast(on ? 'Video guardado' : 'Video quitado de guardados'); break; }
     case 'video-menu': { const r = byRelease.get(rid); const v = r.relatedVideos[+el.dataset.i]; openMenu([{ icon: 'link', label: 'Compartir', fn: () => shareLink(relUrl(r), v.title) }, { icon: 'music', label: 'Ir al lanzamiento', fn: () => navigate(relUrl(r)) }], el, `<span class="cv sm"><img src="${esc(v.poster || r.cover)}" alt=""></span><span><b>${esc(v.title)}</b><small>${esc(v.artist)}</small></span>`); break; }
+    case 'cloud-account': $('#cloud-account').showModal(); break;
     case 'share-dna': { const x = byTrack.get(tid); if (x) shareLink(songDnaUrl(x.t), `Song DNA • ${x.t.title}`); break; }
     case 'menu-track': trackMenu(tid, el); break;
     case 'menu-rel': relMenu(rid, el); break;
@@ -802,6 +807,11 @@ async function boot() {
   syncControls();
   await render({ scroll: false });
   document.body.classList.add('ready');
+  void initAccount(() => {
+    refreshLibrary();
+    syncSaves();
+    if (location.pathname === '/liked') void render({ scroll: false });
+  }).catch(() => toast('No se pudo conectar con tu cuenta.'));
 }
 boot();
 window.wavyn = { player, navigate }; // depuración desde la consola

@@ -11,19 +11,60 @@ export const prefs = {
   set: (k, v) => ls.set('wavyn:' + k, JSON.stringify(v)),
 };
 
-function makeSet(key) {
+let libraryAccount = null;
+const pendingKey = (owner) => `wavyn:pending:${owner}`;
+
+export function pendingLibraryChanges(owner) {
+  return read(pendingKey(owner), []);
+}
+
+export function acknowledgeLibraryChanges(owner, sent) {
+  const acknowledged = new Set(sent.map((row) => row.changeId));
+  const remaining = pendingLibraryChanges(owner).filter((row) => !acknowledged.has(row.changeId));
+  ls.set(pendingKey(owner), JSON.stringify(remaining));
+}
+
+function recordChange(collection, item_id, present) {
+  const pending = pendingLibraryChanges(libraryAccount).filter((row) => row.collection !== collection || row.item_id !== item_id);
+  pending.push({ collection, item_id, present, changeId: crypto.randomUUID() });
+  ls.set(pendingKey(libraryAccount), JSON.stringify(pending));
+  window.dispatchEvent(new Event('wavyn:library-change'));
+}
+
+export function setLibraryAccount(owner) {
+  libraryAccount = owner;
+  for (const set of Object.values(cloudCollections)) set.init();
+}
+
+function makeSet(key, collection = null) {
   let set = null;
-  const persist = () => ls.set(key, JSON.stringify([...set]));
+  const storageKey = () => collection && libraryAccount ? `${key}:${libraryAccount}` : key;
+  const persist = () => ls.set(storageKey(), JSON.stringify([...set]));
+  let guestDefaults = [];
+  function change(id, present) {
+    if (present) set.add(id);
+    else set.delete(id);
+    persist();
+    if (collection && libraryAccount) recordChange(collection, id, present);
+    return present;
+  }
   return {
-    init(defaults = []) { const s = read(key, null); set = new Set(s ?? defaults); if (!s) persist(); },
+    init(defaults = guestDefaults) {
+      guestDefaults = defaults;
+      set = new Set(read(storageKey(), libraryAccount && collection ? [] : defaults));
+      persist();
+    },
     has: (id) => set.has(id),
-    add(id) { set.add(id); persist(); },
-    delete(id) { set.delete(id); persist(); },
-    toggle(id) { set.has(id) ? set.delete(id) : set.add(id); persist(); return set.has(id); },
+    add: (id) => change(id, true),
+    delete: (id) => change(id, false),
+    toggle: (id) => change(id, !set.has(id)),
     all: () => [...set],
+    guestItems: () => read(key, guestDefaults),
+    replace(items) { set = new Set(items); persist(); },
   };
 }
-export const saves = makeSet('wavyn:saved');          // álbumes/sencillos y canciones guardados
-export const downloads = makeSet('wavyn:downloads');  // canciones marcadas para descarga
-export const follows = makeSet('wavyn:follows');      // artistas que sigues (aparecen en Tu biblioteca)
-export const added = makeSet('wavyn:added');          // elementos agregados con + (p. ej. "Descubre más")
+export const saves = makeSet('wavyn:saved', 'saved');
+export const downloads = makeSet('wavyn:downloads');
+export const follows = makeSet('wavyn:follows', 'follows');
+export const added = makeSet('wavyn:added', 'added');
+export const cloudCollections = { saved: saves, follows, added };

@@ -44,7 +44,7 @@
         <span data-icon="search"></span>
         <input id="q" type="search" name="q" placeholder="¿Qué quieres escuchar?" aria-label="Buscar" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false">
       </form>
-      <div class="top-right"><span class="avatar-me" aria-hidden="true">D</span></div>
+      <div class="top-right"><button class="pill-btn" id="account-open" hidden>Cuenta WAVYN</button><span class="avatar-me" aria-hidden="true">D</span></div>
     </header>
     <div class="view" id="view" tabindex="-1"></div>
   </main>
@@ -135,5 +135,31 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </div>
 <noscript><p style="padding:2rem;color:#fff">Wavyn necesita JavaScript para funcionar.</p></noscript>
+<dialog id="cloud-account" aria-labelledby="account-heading">
+  <div class="account-heading"><h2 id="account-heading">Cuenta WAVYN</h2><button class="round-btn" type="button" data-account-close aria-label="Cerrar">×</button></div>
+  <section data-account-login>
+    <button class="pill-btn" data-provider="apple" hidden>Continuar con Apple</button>
+    <button class="pill-btn" data-provider="google" hidden>Continuar con Google</button>
+    <form data-account-email>
+      <label>Correo electrónico <input name="email" type="email" autocomplete="email" required></label>
+      <button class="pill-btn">Enviar enlace</button>
+    </form>
+    <form data-account-phone hidden>
+      <label>Teléfono con código de país <input name="phone" type="tel" autocomplete="tel" pattern="[+][1-9][0-9]{7,14}" placeholder="+525512345678" required></label>
+      <button class="pill-btn">Enviar SMS</button>
+    </form>
+    <form data-account-verify hidden>
+      <label>Código de verificación <input name="code" inputmode="numeric" autocomplete="one-time-code" required></label>
+      <button class="pill-btn">Verificar</button>
+    </form>
+  </section>
+  <section data-account-session hidden>
+    <p data-account-user></p>
+    <p id="account-sync" role="status"></p>
+    <button class="pill-btn" data-account-import>Importar la biblioteca de este dispositivo</button>
+    <button class="pill-btn" data-account-signout>Cerrar sesión</button>
+  </section>
+  <p id="account-message" role="status"></p>
+</dialog>
 </body>
 </html>
