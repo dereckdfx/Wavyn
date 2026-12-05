@@ -107,7 +107,17 @@ function releaseView(r, tr = null) {
   const dlDo = tr ? `data-do="dl-track" data-tid="${tr.id}"` : `data-do="dl-rel" data-rid="${r.id}"`;
   const moreDo = tr ? `data-do="menu-track" data-tid="${tr.id}"` : `data-do="menu-rel" data-rid="${r.id}"`;
   const playDo = tr ? `data-do="play-track" data-tid="${tr.id}" data-rid="${r.id}"` : `data-do="play-rel" data-rid="${r.id}"`;
-  return `<article class="rel" data-rid="${r.id}" ${tr ? `data-tid="${tr.id}"` : ''}>
+  const motion = !!r.coverVideo;
+  const actions = `<div class="actions">
+        <span class="stack-thumb m-only" aria-hidden="true">${cover(r, 'st')}</span>
+        <button class="icon-btn lg a-save ${sv ? 'on' : ''}" ${saveDo} aria-pressed="${sv}" aria-label="${sv ? 'Quitar de tu biblioteca' : 'Guardar en tu biblioteca'}">${icon(sv ? 'check-fill' : 'circle-plus', 30)}</button>
+        <button class="icon-btn lg a-dl ${dl ? 'on' : ''}" ${dlDo} aria-pressed="${dl}" aria-label="${dl ? 'Quitar descarga' : 'Descargar'}">${icon(dl ? 'down-fill' : 'circle-down', 30)}</button>
+        <button class="icon-btn lg a-more" ${moreDo} aria-label="Más opciones">${icon('ellipsis', 30)}</button>
+        <span class="grow"></span>
+        <button class="icon-btn lg a-shuffle" data-act="shuffle" aria-label="Aleatorio" aria-pressed="false">${icon('shuffle', 26)}</button>
+        <button class="play-btn a-play" ${playDo} aria-label="Reproducir"></button>
+      </div>`;
+  return `<article class="rel${motion ? ' motion-release' : ''}" data-rid="${r.id}" ${tr ? `data-tid="${tr.id}"` : ''}>
     ${stickyBar(title, playDo)}
     <header class="hero">
       ${mediaHtml(r)}
@@ -122,17 +132,10 @@ function releaseView(r, tr = null) {
           <span class="h-meta m-only">${tr ? 'Canción' : esc(kindLabel(r))} • ${esc(fmtDate(r))}</span>
         </div>
       </div>
+      ${motion ? actions : ''}
     </header>
     <div class="rel-body">
-      <div class="actions">
-        <span class="stack-thumb m-only" aria-hidden="true">${cover(r, 'st')}</span>
-        <button class="icon-btn lg a-save ${sv ? 'on' : ''}" ${saveDo} aria-pressed="${sv}" aria-label="${sv ? 'Quitar de tu biblioteca' : 'Guardar en tu biblioteca'}">${icon(sv ? 'check-fill' : 'circle-plus', 30)}</button>
-        <button class="icon-btn lg a-dl ${dl ? 'on' : ''}" ${dlDo} aria-pressed="${dl}" aria-label="${dl ? 'Quitar descarga' : 'Descargar'}">${icon(dl ? 'down-fill' : 'circle-down', 30)}</button>
-        <button class="icon-btn lg a-more" ${moreDo} aria-label="Más opciones">${icon('ellipsis', 30)}</button>
-        <span class="grow"></span>
-        <button class="icon-btn lg a-shuffle" data-act="shuffle" aria-label="Aleatorio" aria-pressed="false">${icon('shuffle', 26)}</button>
-        <button class="play-btn a-play" ${playDo} aria-label="Reproducir"></button>
-      </div>
+      ${motion ? '' : actions}
       <div class="tracks">${tracksHead}${rows.map((t) => trackRow(r, t, r.tracks.indexOf(t))).join('')}</div>
       ${tr?.lyrics && tr.audio ? `<button class="pill-btn track-lyrics-link" data-do="track-lyrics" data-tid="${tr.id}">${icon('mic', 19)} Reproducir con letra</button>` : ''}
       ${tr ? `<section class="shelf"><h2>${esc(r.type === 'track' ? 'Lanzamiento' : kindLabel(r) === 'Álbum' ? 'Del álbum' : 'Del lanzamiento')}</h2><div class="row-scroll">${card(r)}</div></section>` : `<p class="tot">${totalsText(r)}</p>`}
@@ -730,7 +733,7 @@ function openFull() {
 function closeFull(fromPop = false) {
   return new Promise((resolve) => {
     if (!full.classList.contains('open')) return resolve();
-    full.classList.remove('open'); full.setAttribute('inert', ''); full.setAttribute('aria-hidden', 'true'); document.body.classList.remove('np-open');
+    full.classList.remove('open'); full.setAttribute('inert', ''); full.setAttribute('aria-hidden', 'true'); document.body.classList.remove('np-open'); np.syncMotionCovers();
     if (fromPop === true) { fullHist = false; return resolve(); }
     if (fullHist) { fullHist = false; window.addEventListener('popstate', () => setTimeout(resolve, 0), { once: true }); history.back(); } else resolve();
   });

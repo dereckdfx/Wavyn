@@ -113,7 +113,7 @@ export function createNP(env) {
 
   function artBox(r, t) {
     if (showVideo && t.video) {
-      const src = t.videoUrl || r.coverVideo;
+      const src = t.videoUrl;
       if (src) return `<video class="fn-video on" src="${esc(src)}" poster="${esc(r.cover)}" muted loop playsinline autoplay></video>`;
       const poster = (t.relatedVideos || r.relatedVideos || [])[0]?.poster || r.cover;
       return `<div class="fn-vidph" style="background-image:url('${esc(poster)}')"><span class="vc-circ">${icon('play', 22)}</span><small>Video pendiente: aún no hay archivo</small></div>`;
@@ -125,11 +125,13 @@ export function createNP(env) {
     const c = cur(); if (!c) return '';
     const { r, t } = c; const artist = t.artist || r.artist;
     const f = mode === 'full';
+    const motion = !!r.coverVideo && !(showVideo && t.video);
     // En móvil el título y los artistas son texto (el área táctil de un enlace en línea sería muy chica); en escritorio son enlaces.
     const links = artistsOf(r, t).map((a) => (f ? esc(a.name) : `<a href="/artist/${a.id}">${esc(a.name)}</a>`)).join(', ') || esc(artist);
     const titleEl = f ? `<span class="fn-title">${esc(t.title)}</span>` : `<a class="fn-title" href="${relUrl(r)}">${esc(t.title)}</a>`;
-    return `${f ? `<header class="fn-top"><button class="round-btn flat" data-np="close" aria-label="Cerrar reproductor">${icon('chevron-down', 26)}</button><div class="fn-from"><small>Reproduciendo desde</small><strong>${esc(player.state.ctx.label || r.title)}</strong></div><button class="round-btn flat" data-np="more" aria-label="Más opciones">${icon('ellipsis', 24)}</button></header>` : ''}
-    <div class="fn-art ${showVideo && t.video ? 'is-video' : ''}" data-np="art">${artBox(r, t)}</div>
+    return `${motion ? '<div class="np-motion-stage">' : ''}${f ? `<header class="fn-top"><button class="round-btn flat" data-np="close" aria-label="Cerrar reproductor">${icon('chevron-down', 26)}</button><div class="fn-from"><small>Reproduciendo desde</small><strong>${esc(player.state.ctx.label || r.title)}</strong></div><button class="round-btn flat" data-np="more" aria-label="Más opciones">${icon('ellipsis', 24)}</button></header>` : ''}
+    ${motion ? `<div class="fn-art np-motion-art" aria-hidden="true"><img src="${esc(r.cover)}" alt="" decoding="async">${reduceMotion.matches ? '' : `<video class="fn-video np-motion-video" src="${esc(r.coverVideo)}" poster="${esc(r.cover)}" muted loop playsinline preload="none"></video>`}</div><div class="fn-art np-motion-foreground" data-np="art">${cover(r, 'big')}</div>`
+      : `<div class="fn-art ${showVideo && t.video ? 'is-video' : ''}" data-np="art">${artBox(r, t)}</div>`}
     ${f && lyr?.synced ? '<p class="fn-lyric-now" data-lyr-preview hidden></p>' : ''}
     ${t.video ? `<button class="vid-pill" data-np="video" aria-pressed="${showVideo}">${icon('video', 18)}<span>${showVideo ? 'Cambiar a audio' : 'Cambiar a video'}</span></button>` : ''}
     <div class="fn-info"><div class="fn-text">${mq(titleEl, 'big')}${mq(`<span class="fn-artist">${links}</span>`)}</div>
@@ -143,7 +145,7 @@ export function createNP(env) {
       <button class="icon-btn big" data-act="next" aria-label="Siguiente" data-icon="skip-forward"></button>
       <button class="icon-btn" data-act="repeat" aria-label="Repetir" aria-pressed="false"></button></div>
     <div class="fn-foot"><button class="icon-btn" data-np="device" aria-label="Dispositivos">${icon('devices', 24)}</button><span class="grow"></span>${lyr?.synced ? `<button class="icon-btn fn-lyrics-access" data-np="lyr-expand" aria-label="Letras sincronizadas">${icon('mic', 24)}</button>` : ''}<button class="icon-btn" data-np="share" aria-label="Compartir">${icon('share', 24)}</button><button class="icon-btn" data-np="queue-open" aria-label="Cola">${icon('queue', 24)}</button></div>` : ''}
-    <div class="np-cards">${ORDER.map((k) => SECTIONS[k](r, t, mode)).join('')}</div>`;
+    ${motion ? '</div>' : ''}<div class="np-cards">${ORDER.map((k) => SECTIONS[k](r, t, mode)).join('')}</div>`;
   }
   function stickyHtml() {
     const c = cur(); if (!c) return '';
@@ -153,6 +155,38 @@ export function createNP(env) {
       <button class="round-btn flat" data-act="toggle" aria-label="Reproducir"></button><span class="fs-prog"><i></i></span>`;
   }
 
+  // Mantén la imagen fija si el navegador no reproduce el video.
+  let coverObserver = null;
+  function syncMotionCovers() {
+    $$('.np-motion-video').forEach((v) => {
+      const host = v.closest('.fullnp, .npanel');
+      const visible = host === full ? full.classList.contains('open') : !panel.hidden;
+      if (!visible || v.dataset.inViewport === 'false' || document.hidden || reduceMotion.matches) v.pause();
+      else { v.muted = true; v.play().catch(() => {}); }
+    });
+  }
+  function bindMotionCovers() {
+    coverObserver?.disconnect();
+    const videos = $$('.np-motion-video');
+    if (!videos.length) return;
+    videos.forEach((v) => {
+      v.addEventListener('playing', () => v.classList.add('ready'));
+      v.addEventListener('error', () => v.classList.remove('ready'));
+    });
+    if ('IntersectionObserver' in window) {
+      coverObserver = new IntersectionObserver((entries) => {
+        entries.forEach(({target, isIntersecting}) => {
+          target.dataset.inViewport = String(isIntersecting);
+        });
+        syncMotionCovers();
+      });
+      videos.forEach((v) => coverObserver.observe(v));
+    }
+    syncMotionCovers();
+  }
+  document.addEventListener('visibilitychange', syncMotionCovers);
+  reduceMotion.addEventListener?.('change', () => { if (cur()?.r.coverVideo) render(); });
+
   /* ---------- dibujado ---------- */
   function render() {
     const c = cur();
@@ -160,7 +194,7 @@ export function createNP(env) {
     syncLyricsButtons();
     if (!c) { scroller.innerHTML = ''; pbody.innerHTML = ''; sticky.innerHTML = ''; return; }
     scroller.innerHTML = build('full'); pbody.innerHTML = build('panel'); sticky.innerHTML = stickyHtml();
-    hydrateIcons(scroller); hydrateIcons(pbody); hydrateIcons(sticky);
+    hydrateIcons(scroller); hydrateIcons(pbody); hydrateIcons(sticky); bindMotionCovers();
     scroller.scrollTop = st; pbody.scrollTop = pt;
     $('#npanel-from').textContent = player.state.ctx.label || c.r.title;
     sync(); fitMarquee(); curLine = -2; syncLyric(true); updateSticky();
@@ -339,6 +373,7 @@ export function createNP(env) {
     panel.hidden = !show; app.classList.toggle('panel-open', show);
     $('#np-panel-btn').setAttribute('aria-pressed', on); $('#np-panel-btn').classList.toggle('on', on);
     if (show) requestAnimationFrame(fitMarquee);
+    syncMotionCovers();
   }
 
   /* ---------- eventos ---------- */
@@ -466,7 +501,8 @@ export function createNP(env) {
       if (type === 'queue') { $$('[data-sec=next]').forEach((s) => { const n = document.createElement('div'); n.innerHTML = nextCard(); s.replaceWith(n.firstElementChild); }); if (sheetKind === 'queue') queueSheet(); }
     },
     render, lyrSet, openLyricsSheet: (tid) => lyricsSheet(false, tid), removeLyrics, closeSheet, setPanel, fitMarquee, updateSticky,
-    onOpen() { scroller.scrollTop = 0; requestAnimationFrame(() => { fitMarquee(); syncLyric(true); updateSticky(); }); },
+    syncMotionCovers,
+    onOpen() { scroller.scrollTop = 0; syncMotionCovers(); requestAnimationFrame(() => { fitMarquee(); syncLyric(true); updateSticky(); }); },
     hasLyrics: () => !!lyr, lyrics: () => lyr,
     sheetOpen, lyrFullOpen, closeLyrFull,
   };
