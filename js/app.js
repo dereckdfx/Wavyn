@@ -134,6 +134,7 @@ function releaseView(r, tr = null) {
         <button class="play-btn a-play" ${playDo} aria-label="Reproducir"></button>
       </div>
       <div class="tracks">${tracksHead}${rows.map((t) => trackRow(r, t, r.tracks.indexOf(t))).join('')}</div>
+      ${tr?.lyrics && tr.audio ? `<button class="pill-btn track-lyrics-link" data-do="track-lyrics" data-tid="${tr.id}">${icon('mic', 19)} Reproducir con letra</button>` : ''}
       ${tr ? `<section class="shelf"><h2>${esc(r.type === 'track' ? 'Lanzamiento' : kindLabel(r) === 'Álbum' ? 'Del álbum' : 'Del lanzamiento')}</h2><div class="row-scroll">${card(r)}</div></section>` : `<p class="tot">${totalsText(r)}</p>`}
       ${tr ? '' : relatedHtml(r)}
       ${tr ? '' : alsoLikeHtml(r)}
@@ -201,21 +202,42 @@ function topTracksOf(a) {
   db.releases.forEach((r) => r.tracks.forEach((t, i) => ((t.artistIds || r.artistIds) || []).includes(a.id) && list.push({ r, t, i })));
   return list.sort((x, y) => (y.t.plays || 0) - (x.t.plays || 0));
 }
+const artistColors = (a) => `--c1:${esc(a.colors?.[0] || '#7a5cff')};--c2:${esc(a.colors?.[1] || '#22d3ee')}`;
+const artistBadge = () => `<span class="wavyn-verified">${icon('check-fill', 18)}<span>Verificado por Wavyn</span></span>`;
+function artistImage(a) {
+  if (a.image) return a.image;
+  // Use existing catalog art only if it features this profile's lead artist.
+  if (a.id === 't6zbZLsOK8uXtCZ4EIigMo') return byRelease.get('neZVkR0kpBJjoL4HdGadhq')?.cover || '';
+  return '';
+}
+function artistArtwork(a) {
+  const src = artistImage(a);
+  return src ? `<img class="artist-photo" src="${esc(src)}" alt="" decoding="async">`
+    : `<span class="artist-monogram" aria-hidden="true">${esc(a.name.replace(/^the\s+/i, '').slice(0, 1).toUpperCase())}</span>`;
+}
 function artistView(a) {
   const rels = db.releases.filter((r) => (r.artistIds || []).includes(a.id) || r.tracks.some((t) => (t.artistIds || []).includes(a.id)));
-  const top = topTracksOf(a).slice(0, 5);
+  const all = topTracksOf(a), top = all.slice(0, 5), following = follows.has(a.id);
+  const count = plural(all.length, 'canción', 'canciones') + ' en Wavyn';
   return `<article class="rel artist-page" data-aid="${a.id}">
-    <header class="hero artist-hero" style="--c1:${a.colors?.[0] || '#7a5cff'};--c2:${a.colors?.[1] || '#22d3ee'}">
-      <div class="hero-media art-bg"></div><div class="hero-scrim"></div>
+    <header class="hero artist-hero profile-hero" style="${artistColors(a)}">
+      <div class="hero-media art-bg">${artistArtwork(a)}</div><div class="hero-scrim"></div>
       <button class="round-btn back-fab" data-do="back" aria-label="Atrás">${icon('chevron-left', 26)}</button>
-      <div class="hero-text"><span class="kind">Artista</span><h1 class="h-title">${esc(a.name)}</h1><div class="h-line"><span class="h-meta">${plural(rels.length, 'lanzamiento', 'lanzamientos')}</span></div></div>
+      <div class="hero-text">${artistBadge()}<h1 class="h-title">${esc(a.name)}</h1><div class="h-line"><span class="h-meta">${count}</span></div></div>
     </header>
-    <div class="rel-body">
-      <div class="actions"><span class="grow"></span><button class="icon-btn lg a-shuffle" data-act="shuffle" aria-label="Aleatorio" aria-pressed="false">${icon('shuffle', 26)}</button><button class="play-btn a-play" data-do="play-artist" data-aid="${a.id}" aria-label="Reproducir"></button></div>
-      <h2 class="sec">Populares</h2>
-      <div class="tracks">${top.map((x, k) => trackRow(x.r, x.t, k, { thumb: true, queueCtx: 'artist:' + a.id })).join('')}</div>
-      <section class="shelf"><h2>Discografía</h2><div class="row-scroll">${rels.map(card).join('')}</div></section>
-      <section class="about"><h2>Acerca de</h2><p>${esc(a.bio || '')}</p></section>
+    <div class="rel-body profile-body">
+      <div class="actions profile-actions">
+        <button class="follow-btn" data-do="follow-profile" data-aid="${a.id}" aria-pressed="${following}">${following ? 'Siguiendo' : 'Seguir'}</button>
+        <button class="icon-btn" data-do="share-profile" data-aid="${a.id}" aria-label="Compartir perfil">${icon('share', 22)}</button>
+        <span class="grow"></span><button class="icon-btn lg a-shuffle" data-act="shuffle" aria-label="Aleatorio" aria-pressed="false">${icon('shuffle', 26)}</button>
+        <button class="play-btn a-play" data-do="play-artist" data-aid="${a.id}" aria-label="Reproducir" ${all.length ? '' : 'disabled'}></button>
+      </div>
+      ${top.length ? `<section class="profile-popular"><h2 class="sec">Populares</h2><div class="tracks">${top.map((x, k) => trackRow(x.r, x.t, k, { thumb: true, queueCtx: 'artist:' + a.id })).join('')}</div></section>` : '<p class="empty">Todavía no hay canciones en este perfil.</p>'}
+      ${rels.length ? `<section class="shelf"><h2>Discografía</h2><div class="row-scroll">${rels.map(card).join('')}</div></section>` : ''}
+      <section class="profile-about" style="${artistColors(a)}">
+        <div class="profile-about-art">${artistArtwork(a)}<h2>Acerca del artista</h2></div>
+        <div class="profile-about-copy"><h3>${esc(a.name)}</h3>${artistBadge()}<small>${count}</small>${a.bio ? `<p>${esc(a.bio)}</p>` : ''}</div>
+      </section>
     </div></article>`;
 }
 
@@ -382,6 +404,7 @@ const itemsOf = (r) => r.tracks.map((t) => ({ r, t }));
 
 // Guardar / descargar (con persistencia)
 function refreshLibrary() {
+  $$("[data-do=follow-profile]").forEach((b) => { const on = follows.has(b.dataset.aid); b.textContent = on ? "Siguiendo" : "Seguir"; b.setAttribute("aria-pressed", on); });
   renderSidebarLib();
   if ($('#lib-view-list')) $('#lib-view-list').innerHTML = libListHtml('wide');
   markPlayingRows();
@@ -525,7 +548,17 @@ document.addEventListener('click', (e) => {
   switch (act) {
     case 'play-rel': { e.stopPropagation(); const r = byRelease.get(rid); r && playRelease(r); break; }
     case 'play-track': { const x = byTrack.get(tid); x && playTrack(x.r, x.t, el.dataset.ctx); break; }
-    case 'play-artist': { const a = byArtist.get(el.dataset.aid); const list = topTracksOf(a); const ctx = { label: a.name, url: '/artist/' + a.id }; if (player.state.ctx.url === ctx.url && player.current()) return player.toggle(); player.playQueue(list.map((x) => ({ r: x.r, t: x.t })), player.state.shuffle ? Math.floor(Math.random() * list.length) : 0, ctx); break; }
+    case 'track-lyrics': {
+      const x = byTrack.get(tid); if (!x?.t.lyrics || !x.t.audio) break;
+      if (player.current()?.t.id !== tid) playTrack(x.r, x.t);
+      else if (player.audio.paused) player.toggle();
+      if (isMobile.matches) openFull();
+      void np.showLyrics(tid);
+      break;
+    }
+    case 'follow-profile': { const a = byArtist.get(el.dataset.aid); if (!a) break; const on = follows.toggle(a.id); refreshLibrary(); np.render(); toast(on ? `Sigues a ${a.name}` : 'Dejaste de seguir'); break; }
+    case 'share-profile': { const a = byArtist.get(el.dataset.aid); if (a) shareLink('/artist/' + a.id, a.name); break; }
+    case 'play-artist': { const a = byArtist.get(el.dataset.aid); if (!a) break; const list = topTracksOf(a); if (!list.length) break; const ctx = { label: a.name, url: '/artist/' + a.id }; if (player.state.ctx.url === ctx.url && player.current()) return player.toggle(); player.playQueue(list.map((x) => ({ r: x.r, t: x.t })), player.state.shuffle ? Math.floor(Math.random() * list.length) : 0, ctx); break; }
     case 'save-track': toggleSave(tid); break;
     case 'save-rel': toggleSave(rid); break;
     case 'dl-track': { const x = byTrack.get(tid); x && toggleDownload([x]); break; }
@@ -576,7 +609,7 @@ $('#q').addEventListener('focus', () => { if (!isMobile.matches && parse(locatio
 /* ---------- pantalla "Reproduciendo" y panel de escritorio (js/np.js) ---------- */
 const np = createNP({
   $, $$, esc, fmt, player, saves, follows, added, prefs, byArtist, byPlaylist, byTrack, navigate, toast, shareLink, trackMenu, relUrl, cover, avatar,
-  isMobile, reduceMotion, refreshLibrary, pickAudio,
+  isMobile, reduceMotion, refreshLibrary, pickAudio, artistColors, artistArtwork, artistBadge,
   closeFull: () => closeFull(),
   sync: () => { syncControls(); syncTime(); syncSaves(); },
 });

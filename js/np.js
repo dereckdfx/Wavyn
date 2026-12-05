@@ -7,13 +7,14 @@ import { loadLyrics, localLyrics, parseLRC, lineAt } from './lyrics.js';
 const ORDER = ['lyrics', 'dna', 'about', 'credits', 'videos', 'discover', 'explore', 'artist', 'next'];
 
 export function createNP(env) {
-  const { $, $$, esc, fmt, player, saves, follows, added, prefs, byArtist, byPlaylist, byTrack, navigate, toast, shareLink, trackMenu, relUrl, cover, avatar, isMobile, reduceMotion, closeFull, sync, refreshLibrary, pickAudio } = env;
+  const { $, $$, esc, fmt, player, saves, follows, added, prefs, byArtist, byPlaylist, byTrack, navigate, toast, shareLink, trackMenu, relUrl, cover, avatar, isMobile, reduceMotion, closeFull, sync, refreshLibrary, pickAudio, artistColors, artistArtwork, artistBadge } = env;
   const full = $('#fullnp'), scroller = $('#fn-scroll'), sticky = $('#fn-sticky'), panel = $('#npanel'), pbody = $('#npanel-body');
   const lyrfull = $('#lyrfull'), sheet = $('#sheet'), sheetBody = $('#sheet-body');
   const app = $('#app');
 
   let lyr = null;               // { lines, synced, tr, source } de la canción actual
   let lyrFor = '';              // id de canción de `lyr`
+  let lyricsReady = Promise.resolve();
   let curLine = -2;
   let showTr = prefs.get('lyrTr', true);
   let showVideo = false;
@@ -97,8 +98,8 @@ export function createNP(env) {
   function artistCard(r, t) {
     const a = artistsOf(r, t)[0]; if (!a) return '';
     const n = [...byTrack.values()].filter((x) => ((x.t.artistIds || x.r.artistIds) || []).includes(a.id)).length;
-    return `<section class="npc art-card" data-sec="artist"><div class="art-img" style="--c1:${a.colors?.[0] || '#7a5cff'};--c2:${a.colors?.[1] || '#22d3ee'}"><h2>Acerca del artista</h2><span class="art-init" aria-hidden="true">${esc(a.name.replace(/^the\s+/i, '')[0].toUpperCase())}</span></div>
-      <div class="art-body"><div class="art-row"><div class="art-id"><a class="art-name" href="/artist/${a.id}">${esc(a.name)}<span class="verified" title="Artista verificado">${icon('check-fill', 18)}</span></a><small>${n} ${n === 1 ? 'canción' : 'canciones'} en Wavyn</small></div>${followBtn(a.id)}</div>
+    return `<section class="npc art-card" data-sec="artist"><div class="art-img" style="${artistColors(a)}">${artistArtwork(a)}<h2>Acerca del artista</h2></div>
+      <div class="art-body"><div class="art-row"><div class="art-id"><a class="art-name" href="/artist/${a.id}">${esc(a.name)}</a>${artistBadge()}<small>${n} ${n === 1 ? 'canción' : 'canciones'} en Wavyn</small></div>${followBtn(a.id)}</div>
       <p class="bio ${bioOpen ? '' : 'clamp'}">${esc(a.bio || '')}</p>${a.bio && a.bio.length > 120 ? `<button class="link-act more" data-np="bio-more" aria-expanded="${bioOpen}">${bioOpen ? 'mostrar menos' : 'mostrar más'}</button>` : ''}</div></section>`;
   }
   function nextCard() {
@@ -180,6 +181,7 @@ export function createNP(env) {
   async function loadLyr() {
     const c = cur(); const id = c?.t.id || '';
     if (!c) { lyr = null; lyrFor = ''; return; }
+    if (lyrFor !== id) { lyr = null; curLine = -2; }
     lyrFor = id;
     const got = await loadLyrics(c.t, c.r);
     if (cur()?.t.id !== id) return;
@@ -384,9 +386,17 @@ export function createNP(env) {
   full.addEventListener('touchend', endDrag); full.addEventListener('touchcancel', endDrag);
 
   /* ---------- API ---------- */
-  async function onTrack() { showVideo = false; bioOpen = false; closeLyrFull(); await loadLyr(); render(); setPanel(prefs.get('npPanel', false), false); }
+  async function onTrack() { showVideo = false; bioOpen = false; closeLyrFull(); lyricsReady = loadLyr(); await lyricsReady; render(); setPanel(prefs.get('npPanel', false), false); }
+  async function showLyrics(id) {
+    if (cur()?.t.id !== id) return;
+    await lyricsReady;
+    if (cur()?.t.id !== id || !lyr) return;
+    render();
+    if (!isMobile.matches) setPanel(true);
+    requestAnimationFrame(() => $('[data-sec=lyrics]', isMobile.matches ? scroller : pbody)?.scrollIntoView({ block: 'start', behavior: reduceMotion.matches ? 'auto' : 'smooth' }));
+  }
   return {
-    onTrack,
+    onTrack, showLyrics,
     onPlayer(type) {
       if (type === 'time') { syncLyric(); const f = player.state.dur ? player.state.cur / player.state.dur : 0; $$('.fs-prog i').forEach((i) => (i.style.width = (f * 100).toFixed(2) + '%')); return; }
       if (type === 'queue') { $$('[data-sec=next]').forEach((s) => { const n = document.createElement('div'); n.innerHTML = nextCard(); s.replaceWith(n.firstElementChild); }); if (sheetKind === 'queue') queueSheet(); }
