@@ -26,6 +26,8 @@ const fmtDate = (r) => (r.date ? new Date(r.date + 'T12:00:00').toLocaleDateStri
 const totalMin = (r) => Math.max(1, Math.round(r.tracks.reduce((a, t) => a + (t.duration || 0), 0) / 60));
 const relArtists = (r) => (r.artistIds || []).map((id) => byArtist.get(id)).filter(Boolean);
 const trackArtists = (r, t) => ((t.artistIds || r.artistIds) || []).map((id) => byArtist.get(id)).filter(Boolean);
+const songDnaUrl = (t) => `/track/${t.id}?view=dna`;
+const creditsOf = (r, t) => t.credits || trackArtists(r, t).map((a) => ({ artistId: a.id, name: a.name, roles: ['Artista principal'] }));
 const linksOf = (as, fallback) => (as.length ? as.map((a) => `<a href="/artist/${a.id}">${esc(a.name)}</a>`).join('<span class="sep"> • </span>') : esc(fallback));
 const relDownloaded = (r) => r.tracks.length > 0 && r.tracks.every((t) => downloads.has(t.id));
 const totalsText = (r) => `${plural(r.tracks.length, 'canción', 'canciones')} • ${totalMin(r)} min`;
@@ -310,6 +312,37 @@ function searchResults() {
     ${arts.length ? `<h2 class="sec">Artistas</h2><div class="grid-cards">${arts.map(artistCard).join('')}</div>` : ''}`;
   hydrateIcons(box); markPlayingRows();
 }
+function songDnaView(r, t) {
+  const contributors = creditsOf(r, t).map(({ artistId, name, roles = [] }) => {
+    const artist = byArtist.get(artistId);
+    const tag = artist ? 'a' : 'div';
+    return `<${tag} class="song-dna-person"${artist ? ` href="/artist/${artist.id}"` : ''}>
+      <span class="song-dna-portrait"${artist ? ` style="${artistColors(artist)}"` : ''}>${artist ? artistArtwork(artist) : icon('user', 34)}</span>
+      <strong>${esc(name)}</strong>
+      <small>${esc(roles.join(' · '))}</small>
+    </${tag}>`;
+  });
+  return `<article class="rel song-dna" data-rid="${r.id}" data-tid="${t.id}">
+    <header class="song-dna-head">
+      <button class="round-btn" data-do="back" aria-label="Atrás">${icon('chevron-left', 24)}</button>
+      <h1>${icon('disc', 22)} Song DNA <span class="beta">Beta</span></h1>
+      <div class="song-dna-tools">
+        <button class="round-btn" data-do="share-dna" data-tid="${t.id}" aria-label="Compartir Song DNA">${icon('share', 22)}</button>
+        <a class="round-btn" href="/track/${t.id}" aria-label="Cerrar Song DNA">${icon('x', 22)}</a>
+      </div>
+    </header>
+    <div class="song-dna-track">
+      ${cover(r, 'sm')}
+      <div class="song-dna-meta"><h2>${esc(t.title)}</h2><p>${[r.year, t.artist || r.artist].filter(Boolean).map(esc).join(' · ')}</p></div>
+      <button class="icon-btn" data-do="menu-track" data-tid="${t.id}" aria-label="Más opciones">${icon('ellipsis', 22)}</button>
+      <button class="play-btn a-play sm" data-do="play-track" data-tid="${t.id}" aria-label="Reproducir"></button>
+    </div>
+    <section aria-labelledby="song-dna-contributors">
+      <h2 id="song-dna-contributors">Colaboradores</h2>
+      ${contributors.length ? `<div class="song-dna-people">${contributors.join('')}</div>` : '<p class="empty">Esta canción todavía no tiene créditos en WAVYN.</p>'}
+    </section>
+  </article>`;
+}
 function notFoundView() {
   return `<div class="page nf"><h1 class="page-title">No encontramos esa página</h1><p class="lead">El enlace no corresponde a ningún lanzamiento de Wavyn.</p><a class="pill-btn" href="/">Volver al inicio</a></div>`;
 }
@@ -342,6 +375,10 @@ async function render({ scroll = true } = {}) {
     } else if (kind === 'artist') {
       const a = byArtist.get(id);
       if (a) { html = artistView(a); title = a.name; bleed = true; tint = tintFromHex(a.colors?.[0]); }
+    } else if (kind === 'track' && params.get('view') === 'dna' && byTrack.has(id)) {
+      const { r, t } = byTrack.get(id);
+      html = songDnaView(r, t); title = `Song DNA • ${t.title}`; bleed = true;
+      tint = tintFromHex(r.color);
     } else {
       let r = byRelease.get(id);
       let tr = null;
@@ -474,6 +511,7 @@ function trackMenu(tid, anchor) {
     { icon: dl ? 'down-fill' : 'download', label: dl ? 'Quitar descarga' : 'Descargar', fn: () => toggleDownload([{ r, t }]) },
     ...(t.audio ? [] : [player.local.has(t.id) ? { icon: 'x', label: 'Quitar audio local', fn: () => removeLocalAudio(t.id) } : { icon: 'upload', label: 'Cargar audio desde tu dispositivo', fn: () => pickAudio(t.id) }]),
     ...(t.lyrics ? [] : np.lyrSet.has(t.id) ? [{ icon: 'mic', label: 'Editar letra', fn: () => np.openLyricsSheet(t.id) }, { icon: 'x', label: 'Quitar letra', fn: () => np.removeLyrics(t.id) }] : [{ icon: 'mic', label: 'Agregar letra', fn: () => np.openLyricsSheet(t.id) }]),
+    ...(!anchor.closest('.song-dna') ? [{ icon: 'disc', label: 'Song DNA', fn: () => closeFull().then(() => navigate(songDnaUrl(t))) }] : []),
     ...artistItems(trackArtists(r, t)),
     ...(r.type === 'track' ? [] : [{ icon: 'music', label: 'Ir al lanzamiento', fn: () => navigate(relUrl(r)) }]),
     { icon: 'link', label: 'Compartir', fn: () => shareLink(`/track/${t.id}`, t.title) },
@@ -596,6 +634,7 @@ document.addEventListener('click', (e) => {
     case 'video-mute': { const card = el.closest('.vthumb'); const on = el.getAttribute('aria-pressed') !== 'true'; el.setAttribute('aria-pressed', on); el.setAttribute('aria-label', on ? 'Activar sonido' : 'Silenciar'); el.innerHTML = icon(on ? 'volume-x' : 'volume-2', 24); const v = card.querySelector('video'); if (v) v.muted = on; break; }
     case 'video-save': { const id = 'v:' + el.dataset.vid; const on = saves.toggle(id); el.classList.toggle('on', on); el.setAttribute('aria-pressed', on); el.innerHTML = icon(on ? 'check-fill' : 'circle-plus', 24); toast(on ? 'Video guardado' : 'Video quitado de guardados'); break; }
     case 'video-menu': { const r = byRelease.get(rid); const v = r.relatedVideos[+el.dataset.i]; openMenu([{ icon: 'link', label: 'Compartir', fn: () => shareLink(relUrl(r), v.title) }, { icon: 'music', label: 'Ir al lanzamiento', fn: () => navigate(relUrl(r)) }], el, `<span class="cv sm"><img src="${esc(v.poster || r.cover)}" alt=""></span><span><b>${esc(v.title)}</b><small>${esc(v.artist)}</small></span>`); break; }
+    case 'share-dna': { const x = byTrack.get(tid); if (x) shareLink(songDnaUrl(x.t), `Song DNA • ${x.t.title}`); break; }
     case 'menu-track': trackMenu(tid, el); break;
     case 'menu-rel': relMenu(rid, el); break;
     case 'back': history.length > 1 ? history.back() : navigate('/'); break;
@@ -635,7 +674,7 @@ $('#q').addEventListener('focus', () => { if (!isMobile.matches && parse(locatio
 /* ---------- pantalla "Reproduciendo" y panel de escritorio (js/np.js) ---------- */
 const np = createNP({
   $, $$, esc, fmt, player, saves, follows, added, prefs, byArtist, byPlaylist, byTrack, navigate, toast, shareLink, trackMenu, relUrl, cover, avatar,
-  isMobile, reduceMotion, refreshLibrary, pickAudio, artistColors, artistArtwork, artistBadge,
+  isMobile, reduceMotion, refreshLibrary, pickAudio, artistColors, artistArtwork, artistBadge, creditsOf, songDnaUrl,
   closeFull: () => closeFull(),
   sync: () => { syncControls(); syncTime(); syncSaves(); },
 });

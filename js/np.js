@@ -7,7 +7,7 @@ import { loadLyrics, localLyrics, parseLRC, lineAt, systemLyricAt } from './lyri
 const ORDER = ['lyrics', 'dna', 'about', 'credits', 'videos', 'discover', 'explore', 'artist', 'next'];
 
 export function createNP(env) {
-  const { $, $$, esc, fmt, player, saves, follows, added, prefs, byArtist, byPlaylist, byTrack, navigate, toast, shareLink, trackMenu, relUrl, cover, avatar, isMobile, reduceMotion, closeFull, sync, refreshLibrary, pickAudio, artistColors, artistArtwork, artistBadge } = env;
+  const { $, $$, esc, fmt, player, saves, follows, added, prefs, byArtist, byPlaylist, byTrack, navigate, toast, shareLink, trackMenu, relUrl, cover, avatar, isMobile, reduceMotion, closeFull, sync, refreshLibrary, pickAudio, artistColors, artistArtwork, artistBadge, creditsOf, songDnaUrl } = env;
   const full = $('#fullnp'), scroller = $('#fn-scroll'), sticky = $('#fn-sticky'), panel = $('#npanel'), pbody = $('#npanel-body');
   const lyrfull = $('#lyrfull'), sheet = $('#sheet'), sheetBody = $('#sheet-body');
   const app = $('#app');
@@ -30,7 +30,6 @@ export function createNP(env) {
   /* ---------- datos de la canción actual ---------- */
   const cur = () => player.current();
   const artistsOf = (r, t) => (((t.artistIds || r.artistIds) || []).map((id) => byArtist.get(id)).filter(Boolean));
-  const creditsOf = (r, t) => t.credits || artistsOf(r, t).map((a, i) => ({ artistId: a.id, name: a.name, roles: ['Artista principal'] }));
   const richText = (s) => esc(s).replace(/\*([^*]+)\*/g, '<b>$1</b>');
   const hasTr = () => !!(lyr && lyr.tr);
 
@@ -60,9 +59,9 @@ export function createNP(env) {
   function dnaCard(r, t) {
     const people = artistsOf(r, t);
     if (!people.length) return '';
-    const items = people.map((a) => `<a class="dna-it" href="/artist/${a.id}"><span class="dna-av" style="--c1:${a.colors?.[0] || '#7a5cff'};--c2:${a.colors?.[1] || '#22d3ee'}" aria-hidden="true">${esc(a.name.replace(/^the\s+/i, '')[0].toUpperCase())}</span><b>${esc(a.name)}</b></a>`).join('');
-    return `<section class="npc dna-card" data-sec="dna"><div class="npc-head"><h2><span class="dna-ic">${icon('disc', 20)}</span>ADN de la canción</h2><span class="beta">Beta</span></div>
-      <div class="dna-node"><span class="dna-song">${cover(r, 'sm')}<b>${esc(t.title)}</b></span></div><div class="dna-row">${items}</div></section>`;
+    const items = people.map((a) => `<span class="dna-it"><span class="dna-av" style="--c1:${a.colors?.[0] || '#7a5cff'};--c2:${a.colors?.[1] || '#22d3ee'}" aria-hidden="true">${esc(a.name.replace(/^the\s+/i, '')[0].toUpperCase())}</span><b>${esc(a.name)}</b></span>`).join('');
+    return `<a class="npc dna-card" data-sec="dna" href="${songDnaUrl(t)}"><div class="npc-head"><h2><span class="dna-ic">${icon('disc', 20)}</span>Song DNA</h2><span class="beta">Beta</span></div>
+      <div class="dna-node"><span class="dna-song">${cover(r, 'sm')}<b>${esc(t.title)}</b></span></div><div class="dna-row">${items}</div></a>`;
   }
   function aboutCard(r, t) {
     const list = t.about || []; if (!list.length) return '';
@@ -130,7 +129,7 @@ export function createNP(env) {
     const links = artistsOf(r, t).map((a) => (f ? esc(a.name) : `<a href="/artist/${a.id}">${esc(a.name)}</a>`)).join(', ') || esc(artist);
     const titleEl = f ? `<span class="fn-title">${esc(t.title)}</span>` : `<a class="fn-title" href="${relUrl(r)}">${esc(t.title)}</a>`;
     return `${motion ? '<div class="np-motion-stage">' : ''}${f ? `<header class="fn-top"><button class="round-btn flat" data-np="close" aria-label="Cerrar reproductor">${icon('chevron-down', 26)}</button><div class="fn-from"><small>Reproduciendo desde</small><strong>${esc(player.state.ctx.label || r.title)}</strong></div><button class="round-btn flat" data-np="more" aria-label="Más opciones">${icon('ellipsis', 24)}</button></header>` : ''}
-    ${motion ? `<div class="fn-art np-motion-art" aria-hidden="true"><img src="${esc(r.cover)}" alt="" decoding="async">${reduceMotion.matches ? '' : `<video class="fn-video np-motion-video" src="${esc(r.coverVideo)}" poster="${esc(r.cover)}" muted loop playsinline preload="none"></video>`}</div><div class="fn-art np-motion-foreground" data-np="art">${cover(r, 'big')}</div>`
+    ${motion ? `<div class="fn-art np-motion-art" aria-hidden="true"><img src="${esc(r.cover)}" alt="" decoding="async">${reduceMotion.matches ? '' : `<video class="fn-video np-motion-video" src="${esc(r.coverVideo)}" poster="${esc(r.cover)}" muted loop playsinline preload="none"></video>`}</div>`
       : `<div class="fn-art ${showVideo && t.video ? 'is-video' : ''}" data-np="art">${artBox(r, t)}</div>`}
     ${f && lyr?.synced ? '<p class="fn-lyric-now" data-lyr-preview hidden></p>' : ''}
     ${t.video ? `<button class="vid-pill" data-np="video" aria-pressed="${showVideo}">${icon('video', 18)}<span>${showVideo ? 'Cambiar a audio' : 'Cambiar a video'}</span></button>` : ''}
