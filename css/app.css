@@ -984,6 +984,56 @@ body.is-playing .q-row.now .eq i { animation: eq 1.5s ease-in-out infinite; }
   .motion-release > .hero .a-play { margin: 0; }
   .fullnp .np-motion-stage { margin: calc(-1 * env(safe-area-inset-top, 0px) - 8px) -20px 0; padding: 82px 20px 8px; min-height: 0; }
 }
+/* Vista móvil del lanzamiento con portada animada. */
+@media (max-width: 899px) {
+  .motion-release:not([data-tid]) > .hero {
+    min-height: clamp(390px, 118vw, 650px);
+    padding-inline: 16px;
+    padding-bottom: 18px;
+  }
+  .motion-release:not([data-tid]) .back-fab {
+    left: 16px;
+    background: #15101f66;
+    border: 1px solid #ffffff40;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+  .motion-release:not([data-tid]) .hero-text { width: min(100%, 520px); }
+  .motion-release:not([data-tid]) .hero .h-line { align-items: center; gap: 6px; }
+  .motion-release:not([data-tid]) .hero .names { font-weight: 600; line-height: 1.3; }
+  .motion-release:not([data-tid]) .hero .actions {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) repeat(3, 44px);
+    width: min(100%, 400px);
+    gap: clamp(4px, 1.35vw, 10px);
+    margin-top: 16px;
+  }
+  .motion-release:not([data-tid]) .hero .actions .icon-btn {
+    width: 44px;
+    height: 44px;
+  }
+  .motion-release:not([data-tid]) .hero .a-play {
+    width: 100%;
+    min-width: 0;
+    height: 48px;
+    gap: 4px;
+    padding-inline: 2px;
+  }
+  .motion-release:not([data-tid]) .hero .a-play svg { width: 18px; height: 18px; }
+  .motion-release:not([data-tid]) .hero .a-play::after { font-size: clamp(13px, 3.5vw, 16px); }
+  .motion-release:not([data-tid]) .hero .actions .a-shuffle[aria-pressed="true"] {
+    color: var(--accent);
+    background: #ffffff35;
+  }
+  .motion-release:not([data-tid]) .trow {
+    grid-template-columns: minmax(0, 1fr) 44px 44px;
+    border-bottom: 1px solid #ffffff1a;
+    border-radius: 0;
+  }
+  .motion-release:not([data-tid]) .trow .sv { grid-column: 2; }
+  .motion-release:not([data-tid]) .trow .mr { grid-column: 3; }
+  .motion-release:not([data-tid]) .trow :is(.sv, .mr) { width: 44px; height: 44px; }
+}
 @media (prefers-reduced-motion: reduce) {
   .motion-release .hero-video, .np-motion-video { display: none; }
 }
