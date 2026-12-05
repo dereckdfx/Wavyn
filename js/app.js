@@ -784,7 +784,9 @@ async function syncTrack() {
   if (key !== lastTrackKey) {
     lastTrackKey = key;
     const c = await dominantColor(r.cover, r.color);
-    if (player.current() === cur) { ['#mini', '#fullnp', '#npanel', '#lyrfull'].forEach((q) => applyTint($(q), c)); }
+    if (player.current() !== cur) return;
+    ['#mini', '#npanel', '#lyrfull'].forEach((q) => applyTint($(q), c));
+    applyTint($('#fullnp'), r.playerColor ? tintFromHex(r.playerColor) : c);
   }
 }
 function syncAll() { syncTrack(); syncControls(); syncTime(); markPlayingRows(); syncSaves(); syncDownloads(); }

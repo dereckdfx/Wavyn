@@ -117,7 +117,11 @@ export function createNP(env) {
       const poster = (t.relatedVideos || r.relatedVideos || [])[0]?.poster || r.cover;
       return `<div class="fn-vidph" style="background-image:url('${esc(poster)}')"><span class="vc-circ">${icon('play', 22)}</span><small>Video pendiente: aún no hay archivo</small></div>`;
     }
-    return `${cover(r, 'big')}${r.coverVideo ? `<video class="fn-video" src="${esc(r.coverVideo)}" poster="${esc(r.cover)}" muted loop playsinline ${reduceMotion.matches ? '' : 'autoplay'}></video>` : ''}`;
+    return cover(r, 'big');
+  }
+
+  function motionArtwork(r) {
+    return `${cover(r, 'big')}${reduceMotion.matches ? '' : `<video class="fn-video np-motion-video" src="${esc(r.coverVideo)}" poster="${esc(r.cover)}" muted loop playsinline preload="none" aria-hidden="true"></video>`}`;
   }
 
   function build(mode) {
@@ -125,13 +129,14 @@ export function createNP(env) {
     const { r, t } = c;
     const f = mode === 'full';
     const motion = !!r.coverVideo && !(showVideo && t.video);
+    const backdrop = motion && !f;
     const links = trackArtistLinks(r, t);
     const titleEl = f
       ? `<a class="fn-title" href="${relUrl(r)}">${esc(t.title)}</a>`
       : `<span class="fn-title">${esc(t.title)}</span>`;
-    return `${motion ? '<div class="np-motion-stage">' : ''}${f ? `<header class="fn-top"><button class="round-btn flat" data-np="close" aria-label="Cerrar reproductor">${icon('chevron-down', 26)}</button><div class="fn-from"><small>Reproduciendo desde</small><strong>${esc(player.state.ctx.label || r.title)}</strong></div><button class="round-btn flat" data-np="more" aria-label="Más opciones">${icon('ellipsis', 24)}</button></header>` : ''}
-    ${motion ? `<div class="fn-art np-motion-art" aria-hidden="true"><img src="${esc(r.cover)}" alt="" decoding="async">${reduceMotion.matches ? '' : `<video class="fn-video np-motion-video" src="${esc(r.coverVideo)}" poster="${esc(r.cover)}" muted loop playsinline preload="none"></video>`}</div>`
-      : `<div class="fn-art ${showVideo && t.video ? 'is-video' : ''}" data-np="art">${artBox(r, t)}</div>`}
+    return `${backdrop ? '<div class="np-motion-stage">' : ''}${f ? `<header class="fn-top"><button class="round-btn flat" data-np="close" aria-label="Cerrar reproductor">${icon('chevron-down', 26)}</button><div class="fn-from"><small>Reproduciendo desde</small><strong>${esc(player.state.ctx.label || r.title)}</strong></div><button class="round-btn flat" data-np="more" aria-label="Más opciones">${icon('ellipsis', 24)}</button></header>` : ''}
+    ${backdrop ? `<div class="fn-art np-motion-art" aria-hidden="true">${motionArtwork(r)}</div>`
+      : `<div class="fn-art ${showVideo && t.video ? 'is-video' : ''}" data-np="art">${motion ? motionArtwork(r) : artBox(r, t)}</div>`}
     ${f && lyr?.synced ? '<p class="fn-lyric-now" data-lyr-preview hidden></p>' : ''}
     ${t.video ? `<button class="vid-pill" data-np="video" aria-pressed="${showVideo}">${icon('video', 18)}<span>${showVideo ? 'Cambiar a audio' : 'Cambiar a video'}</span></button>` : ''}
     <div class="fn-info"><div class="fn-text">${mq(titleEl, 'big')}${mq(`<span class="fn-artist">${links}</span>`)}</div>
@@ -145,7 +150,7 @@ export function createNP(env) {
       <button class="icon-btn big" data-act="next" aria-label="Siguiente" data-icon="skip-forward"></button>
       <button class="icon-btn" data-act="repeat" aria-label="Repetir" aria-pressed="false"></button></div>
     <div class="fn-foot"><button class="icon-btn" data-np="device" aria-label="Dispositivos">${icon('devices', 24)}</button><span class="grow"></span>${lyr?.synced ? `<button class="icon-btn fn-lyrics-access" data-np="lyr-expand" aria-label="Letras sincronizadas">${icon('mic', 24)}</button>` : ''}<button class="icon-btn" data-np="share" aria-label="Compartir">${icon('share', 24)}</button><button class="icon-btn" data-np="queue-open" aria-label="Cola">${icon('queue', 24)}</button></div>` : ''}
-    ${motion ? '</div>' : ''}<div class="np-cards">${ORDER.map((k) => SECTIONS[k](r, t, mode)).join('')}</div>`;
+    ${backdrop ? '</div>' : ''}<div class="np-cards">${ORDER.map((k) => SECTIONS[k](r, t, mode)).join('')}</div>`;
   }
   function stickyHtml() {
     const c = cur(); if (!c) return '';

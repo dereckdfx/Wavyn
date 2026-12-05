@@ -943,11 +943,10 @@ body.is-playing .q-row.now .eq i { animation: eq 1.5s ease-in-out infinite; }
 .np-motion-stage { isolation: isolate; display: flex; flex-direction: column; justify-content: flex-end; min-height: 0; position: relative; padding: 14px 14px 8px; color: #fff; }
 .np-motion-stage::after { position: absolute; inset: 0; z-index: -1; content: ''; pointer-events: none; background: linear-gradient(0deg,#121212 0%,rgba(var(--tint-rgb),.95) 12%,rgba(var(--tint-rgb),.55) 34%,transparent 75%), linear-gradient(180deg,#11182759,transparent 28%); }
 .np-motion-stage .np-motion-art { position: absolute; z-index: -2; inset: 0; aspect-ratio: auto; width: 100%; height: 100%; margin: 0; border-radius: 0; pointer-events: none; background: #111827; box-shadow: none; }
-.np-motion-art img, .np-motion-art .fn-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center top; }
-.np-motion-art .np-motion-video { opacity: 0; transition: opacity .35s ease; }
-.np-motion-art .np-motion-video.ready { opacity: 1; }
+.np-motion-art .cv, .np-motion-art .fn-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center top; }
+.fn-video.np-motion-video { opacity: 0; transition: opacity .35s ease; }
+.fn-video.np-motion-video.ready { opacity: 1; }
 .np-motion-stage .fn-info { text-shadow: 0 1px 8px #121212; }
-.np-motion-stage .fn-top { position: absolute; inset: max(8px, env(safe-area-inset-top, 0px)) 14px auto; margin: 0; }
 .np-motion-stage .vid-pill { align-self: flex-start; margin-bottom: 4px; }
 @media (max-width: 899px) {
   .motion-release > .hero { display: flex; overflow: hidden; min-height: clamp(380px, 115vw, 690px); padding: 84px 12px 14px; }
@@ -959,7 +958,6 @@ body.is-playing .q-row.now .eq i { animation: eq 1.5s ease-in-out infinite; }
   .motion-release > .hero .avs { display: none; }
   .motion-release > .hero .names { font-size: 17px; }
   .motion-release > .hero .h-meta { color: #f1edf3; }
-  .fullnp .np-motion-stage { margin: calc(-1 * env(safe-area-inset-top, 0px) - 8px) -20px 0; padding: calc(66px + env(safe-area-inset-top, 0px)) 20px calc(12px + var(--safe-b)); min-height: 100svh; }
 }
 /* Vista móvil del lanzamiento con portada animada. */
 @media (max-width: 899px) {
@@ -992,7 +990,6 @@ body.is-playing .q-row.now .eq i { animation: eq 1.5s ease-in-out infinite; }
 }
 
 .npanel .np-motion-stage { margin: 0 -12px; min-height: 340px; }
-.fullnp .np-motion-stage .fn-top { z-index: 1; }
 
 /* Song DNA */
 a.dna-card { display: block; }
@@ -1150,3 +1147,30 @@ a.dna-card:hover .dna-song { background: #0008; }
 @media (max-width: 899px) {
   .release-tools { top: calc(env(safe-area-inset-top, 0px) + 7px); right: 14px; padding: 0 2px; }
 }
+
+/* Reproductor móvil con portada enmarcada */
+.fullnp .fn-scroll {
+  padding-inline: clamp(18px, 5.5vw, 34px);
+  background: linear-gradient(165deg, rgb(var(--hi-rgb)) 0%, rgb(var(--tint-mid-rgb)) 42%, #18101b 100%) local;
+  background-size: 100% max(860px, 100svh);
+  background-repeat: no-repeat;
+  background-color: #18101b;
+}
+.fullnp .fn-top { margin: 0 -4px 12px; }
+.fullnp .fn-top > button { flex: none; }
+.fullnp .fn-art {
+  width: min(100%, 440px, 53svh);
+  margin: 0 auto clamp(16px, 3.4vh, 30px);
+  border-radius: 16px;
+  outline: 1px solid #ffffff24;
+  box-shadow: 0 14px 30px #09051255;
+}
+.fullnp .fn-art .fn-video { object-position: center; }
+.fullnp .fn-lyric-now { font-size: clamp(16px, 4.5vw, 20px); margin-bottom: 14px; }
+.fullnp .fn-info { margin-top: 8px; }
+.fullnp .fn-title { font-size: clamp(21px, 5.5vw, 28px); }
+.fullnp .fn-seek { margin-top: 14px; }
+.fullnp .fn-controls { display: grid; grid-template-columns: repeat(2, 1fr) auto repeat(2, 1fr); justify-items: center; gap: 1px; margin-top: 12px; padding: 0; }
+.fullnp .fn-controls .play-btn { width: clamp(56px, 17vw, 72px); height: clamp(56px, 17vw, 72px); border-radius: 22px; background: #f9f4ff; color: #211529; }
+.fullnp .fn-controls .icon-btn { width: min(100%, 48px); }
+.fullnp .fn-foot { margin-top: 10px; }
