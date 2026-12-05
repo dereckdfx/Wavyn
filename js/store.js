@@ -11,15 +11,17 @@ export const prefs = {
   set: (k, v) => ls.set('wavyn:' + k, JSON.stringify(v)),
 };
 
-let saved = null;
-export const saves = {
-  init(defaultIds) {
-    const s = read('wavyn:saved', null);
-    saved = new Set(s ?? defaultIds);
-    if (!s) this.persist();
-  },
-  has: (id) => saved.has(id),
-  toggle(id) { saved.has(id) ? saved.delete(id) : saved.add(id); this.persist(); return saved.has(id); },
-  persist() { ls.set('wavyn:saved', JSON.stringify([...saved])); },
-  all: () => [...saved],
-};
+function makeSet(key) {
+  let set = null;
+  const persist = () => ls.set(key, JSON.stringify([...set]));
+  return {
+    init(defaults = []) { const s = read(key, null); set = new Set(s ?? defaults); if (!s) persist(); },
+    has: (id) => set.has(id),
+    add(id) { set.add(id); persist(); },
+    delete(id) { set.delete(id); persist(); },
+    toggle(id) { set.has(id) ? set.delete(id) : set.add(id); persist(); return set.has(id); },
+    all: () => [...set],
+  };
+}
+export const saves = makeSet('wavyn:saved');          // álbumes/sencillos y canciones guardados
+export const downloads = makeSet('wavyn:downloads');  // canciones marcadas para descarga

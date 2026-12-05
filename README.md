@@ -20,10 +20,10 @@ Cada lanzamiento tiene un **ID único de 22 caracteres alfanuméricos** (base62,
 
 | Ruta | Qué muestra |
 | --- | --- |
-| `/track/<id>` | Una canción (sencillo de una sola pista). También abre una canción suelta de un álbum, resaltándola. |
+| `/track/<id>` | Una canción: sencillos de una sola pista y también cada canción de un álbum (cada canción tiene su propio ID y página). |
 | `/album/<id>` | Un álbum, EP o sencillo con varias canciones |
 | `/artist/<id>` | Página del artista |
-| `/`, `/search`, `/library`, `/create` | Inicio, búsqueda, biblioteca y crear |
+| `/`, `/search`, `/library`, `/liked`, `/create` | Inicio, búsqueda, biblioteca, canciones que te gustan y crear |
 
 Funciona al recargar y al compartir el enlace gracias a los `rewrites` de `vercel.json`. La navegación dentro de la app usa la
 History API (sin recargar), así que **la música sigue sonando y la cola se conserva** al cambiar de página.
@@ -80,7 +80,9 @@ Para agregar un artista nuevo, añádelo a `artists` (`id`, `name`, `bio`, `colo
 - Reproducir/pausar, anterior/siguiente (si pasaron más de 3 s, "anterior" reinicia la canción), barra de progreso con búsqueda, volumen y silencio, aleatorio y repetir (todo / una).
 - Cola y reproducción continúan entre páginas. Menú "⋯" por canción: guardar, agregar a la cola, ir al lanzamiento/artista, copiar enlace.
 - **Media Session API**: controles y portada en la pantalla de bloqueo del celular y en audífonos.
-- Los guardados (+ / ✓), el volumen, el aleatorio y el repetir se recuerdan en el navegador (`localStorage`).
+- **Guardar**: el + de un álbum y de cada canción se vuelve ✓ (acento violeta), se recuerda en el navegador y llena *Tu biblioteca* (álbumes guardados) y *Canciones que te gustan* (`/liked`).
+- **Descargar**: baja el archivo de audio si ya existe; si el audio está pendiente, solo lo marca para descargar (insignia ↓ junto a la canción).
+- Los guardados, el volumen, el aleatorio y el repetir se recuerdan en el navegador (`localStorage`).
 - El color dominante de cada portada se calcula en el navegador con `<canvas>` y tiñe el degradado, el mini reproductor y la pantalla "Reproduciendo".
 
 ## Desarrollo local
@@ -107,6 +109,9 @@ vercel.json           rewrites de /track /album /artist y cabeceras
 ```
 
 ## Contenido de ejemplo
+
+El primer lanzamiento es una **maqueta de diseño** (para comparar la interfaz con una referencia): usa nombres de ejemplo, una portada generada (sin imágenes ni audio de terceros) y sin audio. Se reemplaza editando `data/releases.json` y `assets/covers/`.
+
 
 Los 3 lanzamientos incluidos (portadas generadas con degradados, sin audio, cifras de reproducciones inventadas) son marcadores de posición con `"placeholder": true`.
 Reemplázalos con el material real de Dereck DFX / Forge Records.

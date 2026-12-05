@@ -1,6 +1,33 @@
 {
   "artists": [
     {
+      "id": "t6zbZLsOK8uXtCZ4EIigMo",
+      "name": "The Weeknd",
+      "bio": "Perfil de ejemplo para la maqueta de diseño de Wavyn.",
+      "colors": [
+        "#3b0a0a",
+        "#c1121f"
+      ]
+    },
+    {
+      "id": "0hTiukwhI6yjWGM6PSl0bW",
+      "name": "JENNIE",
+      "bio": "Perfil de ejemplo para la maqueta de diseño de Wavyn.",
+      "colors": [
+        "#ff7eb6",
+        "#8b5cf6"
+      ]
+    },
+    {
+      "id": "eaZJKhBs8QAYauZAA4p4Y7",
+      "name": "Lily-Rose Depp",
+      "bio": "Perfil de ejemplo para la maqueta de diseño de Wavyn.",
+      "colors": [
+        "#2a2a33",
+        "#0f766e"
+      ]
+    },
+    {
       "id": "7RUyQCEOzcar2Rge7VyeZz",
       "name": "Dereck DFX",
       "bio": "Productor y artista de Forge Records. (Texto de ejemplo.)",
@@ -20,6 +47,66 @@
     }
   ],
   "releases": [
+    {
+      "id": "neZVkR0kpBJjoL4HdGadhq",
+      "type": "album",
+      "title": "The Idol Episode 4 (Music from the HBO Original Series)",
+      "artist": "The Weeknd, JENNIE, Lily-Rose Depp",
+      "artistIds": [
+        "t6zbZLsOK8uXtCZ4EIigMo",
+        "0hTiukwhI6yjWGM6PSl0bW",
+        "eaZJKhBs8QAYauZAA4p4Y7"
+      ],
+      "year": 2023,
+      "date": "2023-06-23",
+      "label": "Single",
+      "locale": "en-US",
+      "cover": "/assets/covers/neZVkR0kpBJjoL4HdGadhq.svg",
+      "coverVideo": "",
+      "placeholder": true,
+      "tracks": [
+        {
+          "id": "kbdo75KkPItezTUHiawCCD",
+          "title": "One Of The Girls (with JENNIE, Lily Rose Depp)",
+          "artist": "The Weeknd, JENNIE, Lily-Rose Depp",
+          "artistIds": [
+            "t6zbZLsOK8uXtCZ4EIigMo",
+            "0hTiukwhI6yjWGM6PSl0bW",
+            "eaZJKhBs8QAYauZAA4p4Y7"
+          ],
+          "duration": 244,
+          "video": true,
+          "audio": ""
+        },
+        {
+          "id": "ELcnk6KQh17pDFXzhKFr8T",
+          "title": "Jealous Guy",
+          "artist": "The Weeknd",
+          "artistIds": [
+            "t6zbZLsOK8uXtCZ4EIigMo"
+          ],
+          "duration": 176,
+          "audio": ""
+        },
+        {
+          "id": "eABsGbMp5El6kydx98BvzW",
+          "title": "Fill The Void (with Lily Rose Depp, Ramsey)",
+          "artist": "The Weeknd, Lily-Rose Depp, Ramsey",
+          "artistIds": [
+            "t6zbZLsOK8uXtCZ4EIigMo",
+            "eaZJKhBs8QAYauZAA4p4Y7"
+          ],
+          "duration": 180,
+          "audio": ""
+        }
+      ],
+      "relatedVideos": [
+        {
+          "title": "Vista previa (video de ejemplo)",
+          "duration": 29
+        }
+      ]
+    },
     {
       "id": "7fzrMLt4uyZsiPRDlW36kl",
       "type": "album",

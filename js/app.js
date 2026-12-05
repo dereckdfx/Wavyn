@@ -2,7 +2,7 @@
 import { icon, hydrateIcons } from './icons.js';
 import { dominantColor, applyTint, DEFAULT_TINT, tintFromHex } from './color.js';
 import { player } from './player.js';
-import { saves, prefs } from './store.js';
+import { saves, downloads, prefs } from './store.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -17,12 +17,16 @@ const byRelease = new Map(), byTrack = new Map(), byArtist = new Map();
 const norm = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (s) => { s = Math.max(0, Math.floor(s || 0)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
-const kindLabel = (r) => (r.type === 'track' ? 'Sencillo' : r.label === 'EP' ? 'EP' : 'Álbum');
+const kindLabel = (r) => r.label || (r.type === 'track' ? 'Sencillo' : 'Álbum');
 const relUrl = (r) => (r.type === 'track' ? `/track/${r.id}` : `/album/${r.id}`);
 const plural = (n, a, b) => `${n} ${n === 1 ? a : b}`;
-const fmtDate = (r) => (r.date ? new Date(r.date + 'T12:00:00').toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' }).replace(/\./g, '') : String(r.year));
+const fmtDate = (r) => (r.date ? new Date(r.date + 'T12:00:00').toLocaleDateString(r.locale || 'es-MX', { day: 'numeric', month: 'short', year: 'numeric' }).replace(/\./g, '') : String(r.year));
 const totalMin = (r) => Math.max(1, Math.round(r.tracks.reduce((a, t) => a + (t.duration || 0), 0) / 60));
 const relArtists = (r) => (r.artistIds || []).map((id) => byArtist.get(id)).filter(Boolean);
+const trackArtists = (r, t) => ((t.artistIds || r.artistIds) || []).map((id) => byArtist.get(id)).filter(Boolean);
+const linksOf = (as, fallback) => (as.length ? as.map((a) => `<a href="/artist/${a.id}">${esc(a.name)}</a>`).join('<span class="sep"> • </span>') : esc(fallback));
+const relDownloaded = (r) => r.tracks.length > 0 && r.tracks.every((t) => downloads.has(t.id));
+const totalsText = (r) => `${plural(r.tracks.length, 'canción', 'canciones')} • ${totalMin(r)} min`;
 
 function toast(msg) {
   const t = $('#toast'); t.textContent = msg; t.classList.add('show');
@@ -30,7 +34,7 @@ function toast(msg) {
 }
 
 /* ---------- piezas de HTML ---------- */
-const avatar = (a, cls = '') => `<span class="av ${cls}" style="--c1:${a.colors?.[0] || '#7a5cff'};--c2:${a.colors?.[1] || '#22d3ee'}" aria-hidden="true">${esc(a.name[0])}</span>`;
+const avatar = (a, cls = '') => `<span class="av ${cls}" style="--c1:${a.colors?.[0] || '#7a5cff'};--c2:${a.colors?.[1] || '#22d3ee'}" aria-hidden="true">${esc(a.name.replace(/^the\s+/i, '')[0].toUpperCase())}</span>`;
 const cover = (r, cls = '') => `<span class="cv ${cls}"><img src="${esc(r.cover)}" alt="" loading="lazy" decoding="async" draggable="false"></span>`;
 const artistLinks = (r) => { const as = relArtists(r); return as.length ? as.map((a) => `<a href="/artist/${a.id}">${esc(a.name)}</a>`).join('<span class="sep"> • </span>') : esc(r.artist); };
 const eq = '<span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>';
@@ -51,10 +55,10 @@ function trackRow(r, t, i, { thumb = false, queueCtx = '' } = {}) {
     <div class="tnum"><span class="n">${i + 1}</span>${eq}<span class="tp">${icon('play', 16)}</span></div>
     <button class="tmain" data-do="play-track" data-tid="${t.id}" data-rid="${r.id}" data-idx="${i}" ${queueCtx ? `data-ctx="${queueCtx}"` : ''} aria-label="Reproducir ${esc(t.title)}">
       ${thumb ? cover(r, 'sm') : ''}
-      <span class="tt-wrap"><span class="tt">${esc(t.title)}</span><span class="ta">${r.coverVideo ? 'Video • ' : ''}${esc(t.artist || r.artist)}</span></span>
+      <span class="tt-wrap"><span class="tt">${esc(t.title)}</span><span class="ta">${downloads.has(t.id) ? `<span class="badge dl">${icon('down-fill', 16)}</span>` : ''}${t.video ? `<span class="badge vid">${icon('video', 16)}</span>Video • ` : ''}${esc(t.artist || r.artist)}</span></span>
     </button>
     <span class="tplays">${t.plays != null ? Number(t.plays).toLocaleString('es-MX') : '—'}</span>
-    <button class="icon-btn sv ${sv ? 'on' : ''}" data-do="save-track" data-tid="${t.id}" aria-pressed="${sv}" aria-label="${sv ? 'Quitar de guardados' : 'Guardar'}: ${esc(t.title)}">${icon(sv ? 'circle-check' : 'circle-plus', 22)}</button>
+    <button class="icon-btn sv ${sv ? 'on' : ''}" data-do="save-track" data-tid="${t.id}" aria-pressed="${sv}" aria-label="${sv ? 'Quitar de guardados' : 'Guardar'}: ${esc(t.title)}">${icon(sv ? 'check-fill' : 'circle-plus', 22)}</button>
     <span class="tdur">${fmt(t.duration)}</span>
     <button class="icon-btn mr" data-do="menu-track" data-tid="${t.id}" aria-label="Más opciones: ${esc(t.title)}">${icon('ellipsis', 22)}</button>
   </div>`;
@@ -74,7 +78,7 @@ function homeView() {
     <div class="m-head"><a class="brand sm" href="/" aria-label="Wavyn"><img src="/assets/logo.svg" alt="" width="32" height="32"><span>Wavyn</span></a><span class="avatar-me" aria-hidden="true">D</span></div>
     <h1 class="greet">${greeting()}</h1>
     <div class="quick">
-      <a class="qtile liked" href="/library"><span class="qcv">${icon('circle-check', 26)}</span><span class="qt">Tus guardados<small>${plural(savedTracks, 'canción', 'canciones')}</small></span></a>
+      <a class="qtile liked" href="/liked"><span class="qcv">${icon('heart', 24)}</span><span class="qt">Tus guardados<small>${plural(savedTracks, 'canción', 'canciones')}</small></span></a>
       ${rels.map((r) => `<a class="qtile" href="${relUrl(r)}">${cover(r, 'q')}<span class="qt">${esc(r.title)}</span><button class="qplay" data-do="play-rel" data-rid="${r.id}" aria-label="Reproducir ${esc(r.title)}" tabindex="-1">${icon('play', 22)}</button></a>`).join('')}
     </div>
     <section class="shelf"><h2>Lanzamientos recientes</h2><div class="row-scroll">${latest.map(card).join('')}</div></section>
@@ -89,48 +93,69 @@ function mediaHtml(r) {
   return `<div class="hero-media"><img class="hero-img" src="${esc(r.cover)}" alt="" fetchpriority="high" decoding="async">${vid}</div>`;
 }
 
-function releaseView(r, targetTid) {
-  const as = relArtists(r);
-  const sv = saves.has(r.id);
+function releaseView(r, tr = null) {
+  const as = tr ? trackArtists(r, tr) : relArtists(r);
   const n = r.tracks.length;
-  return `<article class="rel" data-rid="${r.id}">
+  const id = tr ? tr.id : r.id;
+  const sv = saves.has(id);
+  const dl = tr ? downloads.has(tr.id) : relDownloaded(r);
+  const title = tr ? tr.title : r.title;
+  const rows = tr ? [tr] : r.tracks;
+  const saveDo = tr ? `data-do="save-track" data-tid="${tr.id}"` : `data-do="save-rel" data-rid="${r.id}"`;
+  const dlDo = tr ? `data-do="dl-track" data-tid="${tr.id}"` : `data-do="dl-rel" data-rid="${r.id}"`;
+  const moreDo = tr ? `data-do="menu-track" data-tid="${tr.id}"` : `data-do="menu-rel" data-rid="${r.id}"`;
+  const playDo = tr ? `data-do="play-track" data-tid="${tr.id}" data-rid="${r.id}"` : `data-do="play-rel" data-rid="${r.id}"`;
+  return `<article class="rel" data-rid="${r.id}" ${tr ? `data-tid="${tr.id}"` : ''}>
     <header class="hero">
       ${mediaHtml(r)}
       <div class="hero-scrim"></div>
       <button class="round-btn back-fab" data-do="back" aria-label="Atrás">${icon('chevron-left', 26)}</button>
       <div class="hero-text">
-        <span class="kind d-only">${kindLabel(r)}</span>
-        <h1 class="h-title">${esc(r.title)}</h1>
+        <span class="kind d-only">${tr ? 'Canción' : esc(kindLabel(r))}</span>
+        <h1 class="h-title${title.length > 28 ? ' long' : ''}">${esc(title)}</h1>
         <div class="h-line">
-          <span class="by"><span class="avs">${as.map((a) => avatar(a)).join('')}</span><span class="names">${artistLinks(r)}</span></span>
-          <span class="h-meta d-only"><span class="sep"> • </span>${r.year}<span class="sep"> • </span>${plural(n, 'canción', 'canciones')}, ${totalMin(r)} min</span>
-          <span class="h-meta m-only">${kindLabel(r)} • ${esc(fmtDate(r))}</span>
+          <span class="by"><span class="avs">${as.map((a) => avatar(a)).join('')}</span><span class="names">${linksOf(as, tr ? tr.artist || r.artist : r.artist)}</span></span>
+          <span class="h-meta d-only"><span class="sep"> • </span>${tr ? `<a href="${relUrl(r)}">${esc(r.title)}</a><span class="sep"> • </span>${r.year}<span class="sep"> • </span>${fmt(tr.duration)}` : `${r.year}<span class="sep"> • </span>${totalsText(r)}`}</span>
+          <span class="h-meta m-only">${tr ? 'Canción' : esc(kindLabel(r))} • ${esc(fmtDate(r))}</span>
         </div>
       </div>
     </header>
     <div class="rel-body">
       <div class="actions">
         <span class="stack-thumb m-only" aria-hidden="true">${cover(r, 'st')}</span>
-        <button class="icon-btn lg a-save ${sv ? 'on' : ''}" data-do="save-rel" data-rid="${r.id}" aria-pressed="${sv}" aria-label="${sv ? 'Quitar de tu biblioteca' : 'Guardar en tu biblioteca'}">${icon(sv ? 'circle-check' : 'circle-plus', 30)}</button>
-        <button class="icon-btn lg a-dl" data-do="dl" aria-label="Descargar (próximamente)">${icon('circle-down', 30)}</button>
-        <button class="icon-btn lg a-more" data-do="menu-rel" data-rid="${r.id}" aria-label="Más opciones">${icon('ellipsis', 30)}</button>
+        <button class="icon-btn lg a-save ${sv ? 'on' : ''}" ${saveDo} aria-pressed="${sv}" aria-label="${sv ? 'Quitar de tu biblioteca' : 'Guardar en tu biblioteca'}">${icon(sv ? 'check-fill' : 'circle-plus', 30)}</button>
+        <button class="icon-btn lg a-dl ${dl ? 'on' : ''}" ${dlDo} aria-pressed="${dl}" aria-label="${dl ? 'Quitar descarga' : 'Descargar'}">${icon(dl ? 'down-fill' : 'circle-down', 30)}</button>
+        <button class="icon-btn lg a-more" ${moreDo} aria-label="Más opciones">${icon('ellipsis', 30)}</button>
         <span class="grow"></span>
         <button class="icon-btn lg a-shuffle" data-act="shuffle" aria-label="Aleatorio" aria-pressed="false">${icon('shuffle', 26)}</button>
-        <button class="play-btn a-play" data-do="play-rel" data-rid="${r.id}" aria-label="Reproducir"></button>
+        <button class="play-btn a-play" ${playDo} aria-label="Reproducir"></button>
       </div>
-      <div class="tracks">${tracksHead}${r.tracks.map((t, i) => trackRow(r, t, i)).join('')}</div>
-      <p class="foot-note">${esc(kindLabel(r))} • ${esc(fmtDate(r))}${r.placeholder ? '<br>Lanzamiento de ejemplo: portada generada, audio pendiente.' : ''}</p>
+      <div class="tracks">${tracksHead}${rows.map((t) => trackRow(r, t, r.tracks.indexOf(t))).join('')}</div>
+      ${tr ? `<section class="shelf"><h2>${esc(r.type === 'track' ? 'Lanzamiento' : kindLabel(r) === 'Álbum' ? 'Del álbum' : 'Del lanzamiento')}</h2><div class="row-scroll">${card(r)}</div></section>` : `<p class="tot">${totalsText(r)}</p>`}
+      ${!tr && r.relatedVideos?.length ? `<section class="related"><h2 class="sec">Videos musicales relacionados</h2><div class="vcards">${r.relatedVideos.map((v, i) => `<button class="vcard" data-do="video" data-rid="${r.id}" data-i="${i}" aria-label="${esc(v.title)}, ${fmt(v.duration)}"><span class="vthumb" style="background-image:linear-gradient(180deg,rgba(0,0,0,.35),rgba(0,0,0,.7)),url('${esc(r.cover)}')"><span class="vbadge">${String(Math.floor(v.duration / 60)).padStart(2, '0')}:${String(v.duration % 60).padStart(2, '0')}</span><span class="vplay">${icon('play', 26)}</span></span><span class="vt">${esc(v.title)}</span></button>`).join('')}</div></section>` : ''}
+      <p class="foot-note">${esc(kindLabel(r))} • ${esc(fmtDate(r))}${r.placeholder ? '<br>Maqueta de diseño: portada generada y audio pendiente.' : ''}</p>
     </div>
   </article>`;
 }
 
+function likedTracks() { return saves.all().map((id) => byTrack.get(id)).filter(Boolean); }
+function likedView() {
+  const list = likedTracks();
+  return `<article class="rel liked-page"><header class="hero artist-hero" style="--c1:#5b3df5;--c2:#5eead4"><div class="hero-media art-bg"></div><div class="hero-scrim"></div>
+    <button class="round-btn back-fab" data-do="back" aria-label="Atrás">${icon('chevron-left', 26)}</button>
+    <div class="hero-text"><span class="kind">Playlist</span><h1 class="h-title">Canciones que te gustan</h1><div class="h-line"><span class="h-meta">${plural(list.length, 'canción', 'canciones')}</span></div></div></header>
+    <div class="rel-body"><div class="actions"><span class="grow"></span><button class="icon-btn lg a-shuffle" data-act="shuffle" aria-label="Aleatorio" aria-pressed="false">${icon('shuffle', 26)}</button><button class="play-btn a-play" data-do="play-liked" aria-label="Reproducir" ${list.length ? '' : 'disabled'}></button></div>
+    ${list.length ? `<div class="tracks">${tracksHead}${list.map((x, k) => trackRow(x.r, x.t, k, { thumb: true, queueCtx: 'liked' })).join('')}</div>` : '<p class="empty big">Aún no tienes canciones guardadas.<br><small>Toca el + junto a una canción para guardarla aquí.</small></p>'}
+    </div></article>`;
+}
+
 function topTracksOf(a) {
   const list = [];
-  db.releases.forEach((r) => (r.artistIds || []).includes(a.id) && r.tracks.forEach((t, i) => list.push({ r, t, i })));
+  db.releases.forEach((r) => r.tracks.forEach((t, i) => ((t.artistIds || r.artistIds) || []).includes(a.id) && list.push({ r, t, i })));
   return list.sort((x, y) => (y.t.plays || 0) - (x.t.plays || 0));
 }
 function artistView(a) {
-  const rels = db.releases.filter((r) => (r.artistIds || []).includes(a.id));
+  const rels = db.releases.filter((r) => (r.artistIds || []).includes(a.id) || r.tracks.some((t) => (t.artistIds || []).includes(a.id)));
   const top = topTracksOf(a).slice(0, 5);
   return `<article class="rel artist-page" data-aid="${a.id}">
     <header class="hero artist-hero" style="--c1:${a.colors?.[0] || '#7a5cff'};--c2:${a.colors?.[1] || '#22d3ee'}">
@@ -148,9 +173,10 @@ function artistView(a) {
 }
 
 function libItems(filter) {
-  const rels = db.releases.filter((r) => saves.has(r.id) && (filter === 'all' || filter === r.type || (filter === 'album' && r.type === 'album')));
+  const rels = db.releases.filter((r) => saves.has(r.id) && (filter === 'all' || filter === r.type));
   const arts = filter === 'all' || filter === 'artist' ? db.artists : [];
   const out = [];
+  if (filter === 'all') { const n = likedTracks().length; out.push({ href: '/liked', cv: `<span class="cv liked-cv">${icon('heart', 22)}</span>`, title: 'Canciones que te gustan', sub: `Playlist • ${plural(n, 'canción', 'canciones')}` }); }
   if (filter !== 'artist') rels.forEach((r) => out.push({ href: relUrl(r), cv: cover(r), title: r.title, sub: `${kindLabel(r)} • ${r.artist}`, rid: r.id }));
   arts.forEach((a) => out.push({ href: `/artist/${a.id}`, cv: avatar(a, 'round'), title: a.name, sub: 'Artista', aid: a.id }));
   return out;
@@ -217,6 +243,7 @@ async function render({ scroll = true } = {}) {
   if (path === '/') { html = homeView(); nav = 'home'; }
   else if (path === '/search') { html = searchView(); nav = 'search'; title = 'Buscar'; searchState = { q: params.get('q') || '', type: params.get('type') || '' }; post = () => { searchResults(); $('#mq') && ($('#mq').value = searchState.q); }; }
   else if (path === '/library') { html = libraryView(); nav = 'library'; title = 'Tu biblioteca'; }
+  else if (path === '/liked') { html = likedView(); nav = 'library'; title = 'Canciones que te gustan'; bleed = true; tint = tintFromHex('#5b3df5'); }
   else if (path === '/create') { html = createView(); nav = 'create'; title = 'Crear'; }
   else if (kind && ID_RE.test(id)) {
     if (kind === 'artist') {
@@ -224,11 +251,12 @@ async function render({ scroll = true } = {}) {
       if (a) { html = artistView(a); title = a.name; bleed = true; tint = tintFromHex(a.colors?.[0]); }
     } else {
       let r = byRelease.get(id);
-      if (!r && kind === 'track' && byTrack.has(id)) { r = byTrack.get(id).r; target = id; }
+      let tr = null;
+      if (!r && kind === 'track' && byTrack.has(id)) { ({ r, t: tr } = byTrack.get(id)); }
       if (r) {
-        const canon = target ? null : relUrl(r);
+        const canon = tr ? null : relUrl(r);
         if (canon && canon !== path) history.replaceState(history.state, '', canon + location.search);
-        html = releaseView(r, target); title = `${r.title} • ${r.artist}`; bleed = true;
+        html = releaseView(r, tr); title = `${tr ? tr.title : r.title} • ${tr ? tr.artist || r.artist : r.artist}`; bleed = true;
         tint = await Promise.race([dominantColor(r.cover, r.color), new Promise((res) => setTimeout(() => res(null), 350))]);
         if (!tint) dominantColor(r.cover, r.color).then((c) => token === navToken && applyTint(main, c));
       }
@@ -287,30 +315,79 @@ function openMenu(items, anchor, head) {
 }
 function closeMenu() { const m = $('#menu'); if (m.hidden) return; m.hidden = true; m.classList.remove('show'); menuBd?.remove(); menuBd = null; }
 const shareUrl = (path) => location.origin + path;
-async function copyLink(path) {
+async function shareLink(path, title) {
   const url = shareUrl(path);
-  try { if (navigator.share && isMobile.matches && false) await navigator.share({ url }); else await navigator.clipboard.writeText(url); toast('Enlace copiado'); }
+  if (navigator.share && isMobile.matches) {
+    try { await navigator.share({ title, url }); return; } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  try { await navigator.clipboard.writeText(url); toast('Enlace copiado'); }
   catch { toast(url); }
 }
 const itemsOf = (r) => r.tracks.map((t) => ({ r, t }));
 
+// Guardar / descargar (con persistencia)
+function refreshLibrary() {
+  renderSidebarLib();
+  if ($('#lib-view-list')) $('#lib-view-list').innerHTML = libListHtml('wide');
+  markPlayingRows();
+}
+function toggleSave(id) {
+  const on = saves.toggle(id);
+  const x = byTrack.get(id);
+  toast(on ? (x && x.r.id !== id ? 'Agregada a Canciones que te gustan' : 'Guardado en Tu biblioteca') : 'Quitado de Tu biblioteca');
+  syncAll(); refreshLibrary();
+  if (parse(location.href).path === '/liked') render({ scroll: false });
+}
+function triggerFile(src, name) {
+  const a = document.createElement('a'); a.href = src; a.download = name; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove();
+}
+const fileName = (r, t) => `${t.title} - ${t.artist || r.artist}`.replace(/[\\/:*?"<>|]+/g, ' ').trim() + (t.audio ? t.audio.slice(t.audio.lastIndexOf('.')).split('?')[0] : '');
+function toggleDownload(tracks) {
+  const all = tracks.every(({ t }) => downloads.has(t.id));
+  if (all) { tracks.forEach(({ t }) => downloads.delete(t.id)); toast('Descarga quitada'); }
+  else {
+    const withAudio = tracks.filter(({ t }) => t.audio);
+    tracks.forEach(({ t }) => downloads.add(t.id));
+    withAudio.forEach(({ r, t }, i) => setTimeout(() => triggerFile(t.audio, fileName(r, t)), i * 600));
+    toast(withAudio.length ? `Descargando ${plural(withAudio.length, 'archivo', 'archivos')}…` : 'Marcado para descargar: el audio aún está pendiente');
+  }
+  syncAll();
+}
+function syncDownloads() {
+  $$('.a-dl').forEach((b) => {
+    const rel = b.closest('.rel'); const r = rel && byRelease.get(rel.dataset.rid); if (!r) return;
+    const on = rel.dataset.tid ? downloads.has(rel.dataset.tid) : relDownloaded(r);
+    b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', on ? 'Quitar descarga' : 'Descargar'); b.innerHTML = icon(on ? 'down-fill' : 'circle-down', 30);
+  });
+  $$('.trow').forEach((row) => {
+    const ta = row.querySelector('.ta'); if (!ta) return; const has = downloads.has(row.dataset.tid); const cur = ta.querySelector('.badge.dl');
+    if (has && !cur) ta.insertAdjacentHTML('afterbegin', `<span class="badge dl">${icon('down-fill', 16)}</span>`); else if (!has && cur) cur.remove();
+  });
+}
+
+function artistItems(artists) {
+  return artists.slice(0, 3).map((a) => ({ icon: 'user', label: artists.length > 1 ? `Ir al artista: ${a.name}` : 'Ir al artista', fn: () => navigate('/artist/' + a.id) }));
+}
 function trackMenu(tid, anchor) {
-  const x = byTrack.get(tid); if (!x) return; const { r, t } = x; const sv = saves.has(t.id);
+  const x = byTrack.get(tid); if (!x) return; const { r, t } = x; const sv = saves.has(t.id); const dl = downloads.has(t.id);
   openMenu([
-    { icon: sv ? 'circle-check' : 'circle-plus', label: sv ? 'Quitar de guardados' : 'Guardar', fn: () => { saves.toggle(t.id); syncAll(); } },
+    { icon: sv ? 'check-fill' : 'circle-plus', label: sv ? 'Quitar de Canciones que te gustan' : 'Guardar', fn: () => toggleSave(t.id) },
     { icon: 'queue', label: 'Agregar a la cola', fn: () => { player.enqueue([{ r, t }]); toast('Agregada a la cola'); } },
-    { icon: 'music', label: 'Ir al lanzamiento', fn: () => navigate(relUrl(r)) },
-    ...(relArtists(r)[0] ? [{ icon: 'user', label: 'Ir al artista', fn: () => navigate('/artist/' + relArtists(r)[0].id) }] : []),
-    { icon: 'link', label: 'Copiar enlace', fn: () => copyLink(`/track/${t.id}`) },
+    { icon: dl ? 'down-fill' : 'download', label: dl ? 'Quitar descarga' : 'Descargar', fn: () => toggleDownload([{ r, t }]) },
+    ...artistItems(trackArtists(r, t)),
+    ...(r.type === 'track' ? [] : [{ icon: 'music', label: 'Ir al lanzamiento', fn: () => navigate(relUrl(r)) }]),
+    { icon: 'link', label: 'Compartir', fn: () => shareLink(`/track/${t.id}`, t.title) },
   ], anchor, `${cover(r, 'sm')}<span><b>${esc(t.title)}</b><small>${esc(t.artist || r.artist)}</small></span>`);
 }
 function relMenu(rid, anchor) {
-  const r = byRelease.get(rid); if (!r) return;
+  const r = byRelease.get(rid); if (!r) return; const sv = saves.has(r.id); const dl = relDownloaded(r);
   openMenu([
+    { icon: sv ? 'check-fill' : 'circle-plus', label: sv ? 'Quitar de Tu biblioteca' : 'Guardar en Tu biblioteca', fn: () => toggleSave(r.id) },
     { icon: 'queue', label: 'Agregar a la cola', fn: () => { player.enqueue(itemsOf(r)); toast('Agregado a la cola'); } },
-    ...(relArtists(r)[0] ? [{ icon: 'user', label: 'Ir al artista', fn: () => navigate('/artist/' + relArtists(r)[0].id) }] : []),
-    { icon: 'link', label: 'Copiar enlace', fn: () => copyLink(relUrl(r)) },
-  ], anchor, `${cover(r, 'sm')}<span><b>${esc(r.title)}</b><small>${kindLabel(r)} • ${esc(r.artist)}</small></span>`);
+    { icon: dl ? 'down-fill' : 'download', label: dl ? 'Quitar descarga' : 'Descargar', fn: () => toggleDownload(itemsOf(r)) },
+    ...artistItems(relArtists(r)),
+    { icon: 'link', label: 'Compartir', fn: () => shareLink(relUrl(r), r.title) },
+  ], anchor, `${cover(r, 'sm')}<span><b>${esc(r.title)}</b><small>${esc(kindLabel(r))} • ${esc(r.artist)}</small></span>`);
 }
 
 /* ---------- acciones de reproducción ---------- */
@@ -325,6 +402,7 @@ function playTrack(r, t, ctx) {
   const cur = player.current();
   if (cur && cur.t.id === t.id && cur.r.id === r.id) return player.toggle();
   if (ctx?.startsWith('artist:')) { const a = byArtist.get(ctx.slice(7)); const list = topTracksOf(a).slice(0, 5); const k = list.findIndex((x) => x.t.id === t.id); return player.playQueue(list.map((x) => ({ r: x.r, t: x.t })), Math.max(0, k), { label: a.name, url: '/artist/' + a.id }); }
+  if (ctx === 'liked') { const list = likedTracks().map((x) => ({ r: x.r, t: x.t })); const k = list.findIndex((x) => x.t.id === t.id); return player.playQueue(list, Math.max(0, k), { label: 'Canciones que te gustan', url: '/liked' }); }
   if (ctx === 'search') { const q = norm(searchState.q.trim()); const list = db.releases.flatMap((rr) => rr.tracks.map((tt) => ({ r: rr, t: tt }))).filter((x) => norm(x.t.title).includes(q)); const k = list.findIndex((x) => x.t.id === t.id); return player.playQueue(list, Math.max(0, k), { label: 'Búsqueda', url: '/search' }); }
   const idx = r.tracks.findIndex((x) => x.id === t.id);
   player.playQueue(itemsOf(r), idx, { label: r.title, url: relUrl(r) });
@@ -354,11 +432,14 @@ document.addEventListener('click', (e) => {
     case 'play-rel': { e.stopPropagation(); const r = byRelease.get(rid); r && playRelease(r); break; }
     case 'play-track': { const x = byTrack.get(tid); x && playTrack(x.r, x.t, el.dataset.ctx); break; }
     case 'play-artist': { const a = byArtist.get(el.dataset.aid); const list = topTracksOf(a); const ctx = { label: a.name, url: '/artist/' + a.id }; if (player.state.ctx.url === ctx.url && player.current()) return player.toggle(); player.playQueue(list.map((x) => ({ r: x.r, t: x.t })), player.state.shuffle ? Math.floor(Math.random() * list.length) : 0, ctx); break; }
-    case 'save-track': { const on = saves.toggle(tid); toast(on ? 'Guardada en tu biblioteca' : 'Quitada de tus guardados'); syncAll(); break; }
-    case 'save-rel': { const on = saves.toggle(rid); toast(on ? 'Guardado en tu biblioteca' : 'Quitado de tu biblioteca'); syncAll(); renderSidebarLib(); break; }
+    case 'save-track': toggleSave(tid); break;
+    case 'save-rel': toggleSave(rid); break;
+    case 'dl-track': { const x = byTrack.get(tid); x && toggleDownload([x]); break; }
+    case 'dl-rel': { const r = byRelease.get(rid); r && toggleDownload(itemsOf(r)); break; }
+    case 'play-liked': { const list = likedTracks().map((x) => ({ r: x.r, t: x.t })); if (!list.length) break; if (player.state.ctx.url === '/liked' && player.current()) { player.toggle(); break; } player.playQueue(list, player.state.shuffle ? Math.floor(Math.random() * list.length) : 0, { label: 'Canciones que te gustan', url: '/liked' }); break; }
+    case 'video': toast('Video pendiente: Dereck lo agregará pronto'); break;
     case 'menu-track': trackMenu(tid, el); break;
     case 'menu-rel': relMenu(rid, el); break;
-    case 'dl': toast('Las descargas llegarán pronto'); break;
     case 'back': history.length > 1 ? history.back() : navigate('/'); break;
     case 'lib-filter': libFilter = el.dataset.f; prefs.set('libFilter', libFilter); renderSidebarLib(); if ($('#lib-view-list')) { $('#lib-view-list').innerHTML = libListHtml('wide'); $('#lib-view-chips').innerHTML = chipsRow(LIB_FILTERS, libFilter, 'lib-filter'); markPlayingRows(); } break;
   }
@@ -415,8 +496,8 @@ function syncControls() {
   ['np-pending', 'fn-pending'].forEach((id) => { const p = $('#' + id); p.hidden = !s.pending || !cur; p.innerHTML = s.pending ? `${icon('clock', 14)}<span>${esc(s.pending)}</span>` : ''; });
   $('#mini-artist').dataset.pending = s.pending ? '1' : '';
   $$('.hero .a-play, .a-play').forEach((b) => {
-    const rel = b.closest('.rel'); const rid = rel?.dataset.rid; const aid = rel?.dataset.aid;
-    const mine = cur && ((rid && cur.r.id === rid && s.ctx.url === relUrl(cur.r)) || (aid && s.ctx.url === '/artist/' + aid));
+    const rel = b.closest('.rel'); const rid = rel?.dataset.rid; const aid = rel?.dataset.aid; const tid = rel?.dataset.tid;
+    const mine = cur && (tid ? cur.t.id === tid : (rid && cur.r.id === rid && s.ctx.url === relUrl(cur.r)) || (aid && s.ctx.url === '/artist/' + aid) || (rel.classList.contains('liked-page') && s.ctx.url === '/liked'));
     const on = !!(mine && s.playing); b.innerHTML = icon(on ? 'pause' : 'play', 28); b.setAttribute('aria-label', on ? 'Pausar' : 'Reproducir');
   });
   document.body.classList.toggle('is-playing', s.playing);
@@ -428,10 +509,10 @@ function markPlayingRows() {
 }
 function syncSaves() {
   const cur = player.current();
-  const mk = (b, id, size) => { const on = !!id && saves.has(id); b.innerHTML = icon(on ? 'circle-check' : 'circle-plus', size); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', on ? 'Quitar de guardados' : 'Guardar canción'); b.dataset.do = 'save-track'; b.dataset.tid = id || ''; b.disabled = !id; };
+  const mk = (b, id, size) => { const on = !!id && saves.has(id); b.innerHTML = icon(on ? 'check-fill' : 'circle-plus', size); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', on ? 'Quitar de guardados' : 'Guardar canción'); b.dataset.do = 'save-track'; b.dataset.tid = id || ''; b.disabled = !id; };
   mk($('#np-save'), cur?.t.id, 20); mk($('#mini-save'), cur?.t.id, 24); mk($('#fn-save'), cur?.t.id, 28);
-  $$('.trow .sv').forEach((b) => { const on = saves.has(b.dataset.tid); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.innerHTML = icon(on ? 'circle-check' : 'circle-plus', 22); });
-  $$('.a-save').forEach((b) => { const on = saves.has(b.dataset.rid); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.innerHTML = icon(on ? 'circle-check' : 'circle-plus', 30); });
+  $$('.trow .sv').forEach((b) => { const on = saves.has(b.dataset.tid); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.innerHTML = icon(on ? 'check-fill' : 'circle-plus', 22); });
+  $$('.a-save').forEach((b) => { const on = saves.has(b.dataset.tid || b.dataset.rid); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.innerHTML = icon(on ? 'check-fill' : 'circle-plus', 30); });
 }
 let lastTrackKey = '';
 async function syncTrack() {
@@ -456,7 +537,7 @@ async function syncTrack() {
     if (player.current() === cur) { applyTint($('#mini'), c); applyTint($('#fullnp'), c); }
   }
 }
-function syncAll() { syncTrack(); syncControls(); syncTime(); markPlayingRows(); syncSaves(); }
+function syncAll() { syncTrack(); syncControls(); syncTime(); markPlayingRows(); syncSaves(); syncDownloads(); }
 
 player.subscribe((type) => {
   if (type === 'time') return syncTime();
@@ -474,7 +555,7 @@ document.addEventListener('input', (e) => {
 document.addEventListener('change', (e) => { if (e.target.matches('[data-bind=seek]')) { player.seek(e.target.value / 1000); dragging = false; syncTime(); } });
 $('#vol-btn').addEventListener('click', () => player.toggleMute());
 $('#fn-vol').addEventListener('click', () => player.toggleMute());
-$('#fn-link').addEventListener('click', () => { const c = player.current(); c && copyLink(`/track/${c.t.id}`); });
+$('#fn-link').addEventListener('click', () => { const c = player.current(); c && shareLink(`/track/${c.t.id}`, c.t.title); });
 $('#fn-more').addEventListener('click', (e) => { const c = player.current(); c && trackMenu(c.t.id, e.currentTarget); });
 
 // Reproduciendo (pantalla completa en móvil)
@@ -508,7 +589,7 @@ async function boot() {
   } catch { view.innerHTML = '<div class="page"><h1 class="page-title">No pudimos cargar el catálogo</h1><p class="lead">Revisa tu conexión e inténtalo de nuevo.</p></div>'; return; }
   db.artists.forEach((a) => byArtist.set(a.id, a));
   db.releases.forEach((r) => { byRelease.set(r.id, r); r.tracks.forEach((t, i) => byTrack.set(t.id, { r, t, i })); });
-  saves.init([...db.releases.map((r) => r.id), db.releases[0]?.tracks[0]?.id].filter(Boolean));
+  const demo = db.releases[0]; saves.init(demo ? [demo.id, demo.tracks[0]?.id, demo.tracks[1]?.id].filter(Boolean) : []); downloads.init([]);
   renderSidebarLib();
   syncControls();
   await render({ scroll: false });
