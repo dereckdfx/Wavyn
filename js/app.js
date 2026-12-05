@@ -4,6 +4,7 @@ import { dominantColor, applyTint, DEFAULT_TINT, tintFromHex } from './color.js'
 import { player } from './player.js';
 import { saves, downloads, prefs, follows, added } from './store.js';
 import { localAudio } from './localaudio.js';
+import { initCreateMenu, personalPlaylists, loadPersonalPlaylists, readSharedPlaylist, sharedPlaylistUrl } from './create.js';
 import { createNP } from './np.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -179,12 +180,18 @@ function playlistView(pl) {
   const list = pl.tracks.map((id) => byTrack.get(id)).filter(Boolean);
   const mins = Math.max(1, Math.round(list.reduce((a, x) => a + (x.t.duration || 0), 0) / 60));
   return `<article class="rel playlist-page" data-pid="${pl.id}">
-    ${stickyBar(pl.title, `data-do="play-playlist" data-pid="${pl.id}"`)}
+    ${list.length ? stickyBar(pl.title, `data-do="play-playlist" data-pid="${pl.id}"`) : ''}
     <header class="hero">${mediaHtml(pl)}<div class="hero-scrim"></div>
       <button class="round-btn back-fab" data-do="back" aria-label="Atrás">${icon('chevron-left', 26)}</button>
       <div class="hero-text"><span class="kind d-only">Playlist</span><h1 class="h-title">${esc(pl.title)}</h1>
         <div class="h-line"><span class="by"><span class="names">Wavyn</span></span><span class="h-meta d-only"><span class="sep"> • </span>${plural(list.length, 'canción', 'canciones')}, ${mins} min</span><span class="h-meta m-only">${esc(pl.desc)}</span></div></div></header>
     <div class="rel-body"><div class="actions"><span class="grow"></span><button class="icon-btn lg a-shuffle" data-act="shuffle" aria-label="Aleatorio" aria-pressed="false">${icon('shuffle', 26)}</button><button class="play-btn a-play" data-do="play-playlist" data-pid="${pl.id}" aria-label="Reproducir"></button></div>
+      ${personalPlaylists.has(pl.id) ? `<div class="create-playlist-tools">
+        <button class="pill-btn" data-do="edit-playlist" data-pid="${pl.id}">Editar canciones</button>
+        <button class="pill-btn" data-do="share-playlist" data-pid="${pl.id}">Compartir enlace</button>
+        ${pl.at ? `<button class="pill-btn" data-do="join-jam" data-pid="${pl.id}">Unirme a la Jam</button><small>Inicio: ${jamTime(pl.at)}</small>` : ''}
+      </div>` : ''}
+      ${!list.length ? '<p class="empty">Esta playlist todavía no tiene canciones.</p>' : ''}
       <p class="pl-desc d-only">${esc(pl.desc)}</p>
       <div class="tracks">${tracksHead}${list.map((x, k) => trackRow(x.r, x.t, k, { thumb: true, queueCtx: 'pl:' + pl.id })).join('')}</div>
       <p class="tot">${plural(list.length, 'canción', 'canciones')} • ${mins} min</p>
@@ -265,11 +272,12 @@ function libItems(filter) {
   const arts = filter === 'all' || filter === 'artist' ? db.artists.filter((a) => follows.has(a.id)) : [];
   const out = [];
   if (filter === 'all') { const n = likedTracks().length; out.push({ href: '/liked', cv: `<span class="cv liked-cv">${icon('heart', 22)}</span>`, title: 'Canciones que te gustan', sub: `Playlist • ${plural(n, 'canción', 'canciones')}` }); }
+  if (filter === 'all' || filter === 'playlist') personalPlaylists.forEach((pl) => out.push({ href: '/playlist/' + pl.id, cv: cover(pl), title: pl.title, sub: pl.desc }));
   if (filter !== 'artist') rels.forEach((r) => out.push({ href: relUrl(r), cv: cover(r), title: r.title, sub: `${kindLabel(r)} • ${r.artist}`, rid: r.id }));
   arts.forEach((a) => out.push({ href: `/artist/${a.id}`, cv: avatar(a, 'round'), title: a.name, sub: 'Artista', aid: a.id }));
   return out;
 }
-const LIB_FILTERS = [['all', 'Todo'], ['album', 'Álbumes'], ['track', 'Sencillos'], ['artist', 'Artistas']];
+const LIB_FILTERS = [['all', 'Todo'], ['playlist', 'Playlists'], ['album', 'Álbumes'], ['track', 'Sencillos'], ['artist', 'Artistas']];
 let libFilter = prefs.get('libFilter', 'all');
 const libListHtml = (cls = '') => {
   const items = libItems(libFilter);
@@ -281,11 +289,41 @@ function libraryView() {
   return `<div class="page"><div class="m-head"><span class="avatar-me" aria-hidden="true">D</span><h1 class="page-title">Tu biblioteca</h1></div><h1 class="page-title d-only">Tu biblioteca</h1>
     <div id="lib-view-chips">${chipsRow(LIB_FILTERS, libFilter, 'lib-filter')}</div><div class="lib-grid" id="lib-view-list">${libListHtml('wide')}</div></div>`;
 }
-function createView() {
-  return `<div class="page"><h1 class="page-title">Crear</h1><p class="lead">Aquí vas a poder crear tus propias playlists y mezclas.</p>
-    <div class="create-grid"><div class="create-card"><span class="cc-ic">${icon('queue', 28)}</span><b>Playlist</b><small>Próximamente: arma una lista con tus canciones guardadas.</small></div>
-    <div class="create-card"><span class="cc-ic">${icon('disc', 28)}</span><b>Mezcla colaborativa</b><small>Próximamente: crea una mezcla con tus amigos.</small></div></div></div>`;
+const jamTime = (at) => new Date(at).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' });
+function createView(payload) {
+  const shared = readSharedPlaylist(payload, byTrack);
+  if (!shared) return `<div class="page"><h1 class="page-title">Crear</h1><button class="pill-btn" data-do="create-menu" aria-haspopup="dialog">Abrir menú Crear</button></div>`;
+  return `<div class="page"><h1 class="page-title">${esc(shared.title)}</h1>
+    <p class="lead">${esc(shared.desc)}${shared.at ? ' · ' + jamTime(shared.at) : ''}</p>
+    <button class="pill-btn" data-do="${shared.mode === 'jam' ? 'join-jam' : 'import-playlist'}">${shared.mode === 'jam' ? 'Unirme a la Jam' : 'Guardar copia editable'}</button>
+    <ol class="shared-tracks">${shared.tracks.map((id) => `<li>${esc(byTrack.get(id).t.title)}</li>`).join('')}</ol>
+    </div>`;
 }
+
+function joinJam(list) {
+  if (!list?.at || !list.tracks.length) return;
+  let seconds = (Date.now() - list.at) / 1000;
+  if (seconds < 0) { toast(`La Jam empieza a las ${jamTime(list.at)}.`); return; }
+  const items = list.tracks.map((id) => byTrack.get(id)).filter(Boolean);
+  const start = items.findIndex(({ t }) => {
+    if (seconds < t.duration) return true;
+    seconds -= t.duration;
+    return false;
+  });
+  if (start < 0) { toast('Esta Jam ya terminó.'); return; }
+  player.playQueue(items, start, { label: list.title, url: location.pathname + location.search, ordered: true });
+  if (seconds > 0) player.seek(seconds / items[start].t.duration);
+}
+const openCreateMenu = initCreateMenu({
+  byTrack, saves, esc,
+  onSave(item) {
+    byPlaylist.set(item.id, item);
+    refreshLibrary();
+    const path = '/playlist/' + item.id;
+    if (location.pathname === path) void render({ scroll: false });
+    else navigate(path);
+  },
+});
 
 let searchState = { q: '', type: '' };
 function searchView() {
@@ -367,7 +405,7 @@ async function render({ scroll = true } = {}) {
   else if (path === '/search') { html = searchView(); nav = 'search'; title = 'Buscar'; searchState = { q: params.get('q') || '', type: params.get('type') || '' }; post = () => { searchResults(); $('#mq') && ($('#mq').value = searchState.q); }; }
   else if (path === '/library') { html = libraryView(); nav = 'library'; title = 'Tu biblioteca'; }
   else if (path === '/liked') { html = likedView(); nav = 'library'; title = 'Canciones que te gustan'; bleed = true; tint = tintFromHex('#5b3df5'); }
-  else if (path === '/create') { html = createView(); nav = 'create'; title = 'Crear'; }
+  else if (path === '/create') { html = createView(params.get('list')); nav = 'create'; title = 'Crear'; }
   else if (kind && ID_RE.test(id)) {
     if (kind === 'playlist') {
       const pl = byPlaylist.get(id);
@@ -609,6 +647,11 @@ document.addEventListener('click', (e) => {
   if (el.closest('a') && el.tagName !== 'A') e.preventDefault();
   const { do: act, rid, tid, idx } = el.dataset;
   switch (act) {
+    case 'create-menu': openCreateMenu(); break;
+    case 'edit-playlist': { const list = personalPlaylists.get(el.dataset.pid); if (list) openCreateMenu(list); break; }
+    case 'share-playlist': { const list = personalPlaylists.get(el.dataset.pid); if (list) shareLink(sharedPlaylistUrl(list), list.title); break; }
+    case 'import-playlist': { const list = readSharedPlaylist(parse(location.href).params.get('list'), byTrack); if (list) openCreateMenu(list); break; }
+    case 'join-jam': { const list = personalPlaylists.get(el.dataset.pid) || readSharedPlaylist(parse(location.href).params.get('list'), byTrack); joinJam(list); break; }
     case 'play-rel': { e.stopPropagation(); const r = byRelease.get(rid); r && playRelease(r); break; }
     case 'play-track': { const x = byTrack.get(tid); x && playTrack(x.r, x.t, el.dataset.ctx); break; }
     case 'track-lyrics': {
@@ -633,7 +676,7 @@ document.addEventListener('click', (e) => {
     case 'dl-track': { const x = byTrack.get(tid); x && toggleDownload([x]); break; }
     case 'dl-rel': { const r = byRelease.get(rid); r && toggleDownload(itemsOf(r)); break; }
     case 'play-liked': { const list = likedTracks().map((x) => ({ r: x.r, t: x.t })); if (!list.length) break; if (player.state.ctx.url === '/liked' && player.current()) { player.toggle(); break; } player.playQueue(list, player.state.shuffle ? Math.floor(Math.random() * list.length) : 0, { label: 'Canciones que te gustan', url: '/liked' }); break; }
-    case 'play-playlist': { const pl = byPlaylist.get(el.dataset.pid); const list = pl.tracks.map((id) => byTrack.get(id)).filter(Boolean).map((x) => ({ r: x.r, t: x.t })); const ctx = { label: pl.title, url: '/playlist/' + pl.id }; if (player.state.ctx.url === ctx.url && player.current()) { player.toggle(); break; } player.playQueue(list, player.state.shuffle ? Math.floor(Math.random() * list.length) : 0, ctx); break; }
+    case 'play-playlist': { const pl = byPlaylist.get(el.dataset.pid); if (!pl?.tracks.length) break; const list = pl.tracks.map((id) => byTrack.get(id)).filter(Boolean).map((x) => ({ r: x.r, t: x.t })); const ctx = { label: pl.title, url: '/playlist/' + pl.id }; if (player.state.ctx.url === ctx.url && player.current()) { player.toggle(); break; } player.playQueue(list, player.state.shuffle ? Math.floor(Math.random() * list.length) : 0, ctx); break; }
     case 'load-audio': pickAudio(tid); break;
     case 'video-play': playVideo(el); break;
     case 'video-mute': { const card = el.closest('.vthumb'); const on = el.getAttribute('aria-pressed') !== 'true'; el.setAttribute('aria-pressed', on); el.setAttribute('aria-label', on ? 'Activar sonido' : 'Silenciar'); el.innerHTML = icon(on ? 'volume-x' : 'volume-2', 24); const v = card.querySelector('video'); if (v) v.muted = on; break; }
@@ -807,12 +850,15 @@ async function boot() {
   db.artists.forEach((a) => byArtist.set(a.id, a));
   (db.playlists || []).forEach((p) => byPlaylist.set(p.id, p));
   db.releases.forEach((r) => { byRelease.set(r.id, r); r.tracks.forEach((t, i) => byTrack.set(t.id, { r, t, i })); });
+  loadPersonalPlaylists(byTrack);
+  personalPlaylists.forEach((pl) => byPlaylist.set(pl.id, pl));
   const demo = db.releases[0]; saves.init(demo ? [demo.id, demo.tracks[0]?.id, demo.tracks[1]?.id, demo.relatedVideos?.[0] && 'v:' + demo.relatedVideos[0].id].filter(Boolean) : []); downloads.init([]); follows.init(db.artists.filter((a) => a.name === 'JENNIE' || a.name === 'Dereck DFX').map((a) => a.id)); added.init([]);
   (await localAudio.all()).forEach(([id, v]) => byTrack.has(id) && player.local.set(id, URL.createObjectURL(v.blob)));
   restoreLastTrack(prefs.get('lastTrack', null));
   renderSidebarLib();
   syncControls();
   await render({ scroll: false });
+  if (location.pathname === '/create' && !location.search) openCreateMenu();
   document.body.classList.add('ready');
 }
 boot();

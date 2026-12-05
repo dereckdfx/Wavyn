@@ -28,9 +28,9 @@ const state = {
 audio.volume = state.volume;
 
 const shuffled = (arr) => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-function buildOrder(currentIdx) {
+function buildOrder(currentIdx, shuffle = state.shuffle) {
   const idx = state.queue.map((_, i) => i);
-  if (!state.shuffle) { state.order = idx; state.pos = Math.max(0, currentIdx); return; }
+  if (!shuffle) { state.order = idx; state.pos = Math.max(0, currentIdx); return; }
   const rest = shuffled(idx.filter((i) => i !== currentIdx));
   state.order = currentIdx >= 0 ? [currentIdx, ...rest] : rest;
   state.pos = 0;
@@ -100,7 +100,7 @@ export const player = {
   subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
   playQueue(items, start = 0, ctx = state.ctx, { autoplay = true } = {}) {
     state.queue = items.slice(); state.ctx = ctx;
-    buildOrder(start); load(autoplay);
+    buildOrder(start, !ctx.ordered && state.shuffle); load(autoplay);
   },
   enqueue(items) {
     if (!state.queue.length) return this.playQueue(items, 0);

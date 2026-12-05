@@ -23,6 +23,7 @@
       <a class="brand" href="/" aria-label="Wavyn, inicio"><img src="/assets/logo.svg" alt="" width="32" height="32"><span>Wavyn</span></a>
       <a class="side-link" data-nav="home" href="/"><span data-icon="home"></span><span>Inicio</span></a>
       <a class="side-link" data-nav="search" href="/search"><span data-icon="search"></span><span>Buscar</span></a>
+      <button type="button" class="side-link" data-do="create-menu" aria-haspopup="dialog"><span data-icon="plus"></span><span>Crear</span></button>
     </nav>
     <section class="side-card side-lib" aria-label="Tu biblioteca">
       <div class="lib-head">
@@ -101,7 +102,7 @@
     <a class="tab" data-nav="home" href="/"><span data-icon="home"></span><span>Inicio</span></a>
     <a class="tab" data-nav="search" href="/search"><span data-icon="search"></span><span>Buscar</span></a>
     <a class="tab" data-nav="library" href="/library"><span data-icon="library"></span><span>Tu biblioteca</span></a>
-    <a class="tab" data-nav="create" href="/create"><span data-icon="plus"></span><span>Crear</span></a>
+    <button type="button" class="tab" data-do="create-menu" aria-haspopup="dialog"><span data-icon="plus"></span><span>Crear</span></button>
   </nav>
 
   <!-- Reproduciendo (móvil, pantalla completa). El contenido lo dibuja js/np.js -->
@@ -135,5 +136,11 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </div>
 <noscript><p style="padding:2rem;color:#fff">Wavyn necesita JavaScript para funcionar.</p></noscript>
+<dialog class="create-menu" id="create-menu" aria-labelledby="create-menu-title">
+  <div class="create-menu-panel">
+    <header><h2 id="create-menu-title">Crear</h2><button type="button" class="round-btn" data-create-close aria-label="Cerrar" data-icon="x"></button></header>
+    <div class="create-menu-body"></div>
+  </div>
+</dialog>
 </body>
 </html>
