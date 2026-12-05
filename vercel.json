@@ -1,19 +1,61 @@
 {
-  "cleanUrls": true,
   "rewrites": [
-    { "source": "/track/:id", "destination": "/index.html" },
-    { "source": "/album/:id", "destination": "/index.html" },
-    { "source": "/artist/:id", "destination": "/index.html" },
-    { "source": "/search", "destination": "/index.html" },
-    { "source": "/library", "destination": "/index.html" },
-    { "source": "/create", "destination": "/index.html" }
+    {
+      "source": "/track/:id",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/album/:id",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/artist/:id",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/search",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/library",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/create",
+      "destination": "/index.html"
+    }
   ],
   "headers": [
-    { "source": "/assets/fonts/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }] },
-    { "source": "/data/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }] },
-    { "source": "/(.*)", "headers": [
-      { "key": "X-Content-Type-Options", "value": "nosniff" },
-      { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" }
-    ] }
+    {
+      "source": "/assets/fonts/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/data/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
+        }
+      ]
+    },
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        }
+      ]
+    }
   ]
 }
