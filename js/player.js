@@ -61,12 +61,12 @@ function play() {
 }
 
 audio.addEventListener('play', () => { state.playing = true; state.pending = ''; emit('state'); setPlaybackState(); });
-audio.addEventListener('playing', () => { if (state.playing && current()) emit('listened'); });
+audio.addEventListener('playing', () => { if (state.playing && current()) { emit('listened'); syncArtworkFrames(); } });
 audio.addEventListener('pause', () => { state.playing = false; emit('state'); setPlaybackState(); });
 audio.addEventListener('loadedmetadata', () => { if (isFinite(audio.duration)) { state.dur = audio.duration; emit('time'); updatePosition(); } });
 function syncAudioTime() {
   if (!current() || !srcOf(current())) return;
-  state.cur = audio.currentTime; emit('time'); updatePosition();
+  state.cur = audio.currentTime; emit('time'); updatePosition(); updateArtworkFrame();
 }
 audio.addEventListener('timeupdate', syncAudioTime);
 audio.addEventListener('seeked', syncAudioTime);
@@ -76,7 +76,7 @@ audio.addEventListener('ended', () => { if (state.repeat === 'one') { audio.curr
 audio.addEventListener('error', () => {
   if (!audio.getAttribute('src')) return;
   const it = current();
-  state.playing = false; state.pending = 'No se pudo reproducir el audio'; state.errorLocal = !!(it && !it.t.audio && local.get(it.t.id)); emit('state'); emit('pending');
+  state.playing = false; state.pending = 'No se pudo reproducir el audio'; state.errorLocal = !!(it && !it.t.audio && local.get(it.t.id)); syncArtworkFrames(); emit('state'); emit('pending');
 });
 audio.addEventListener('ratechange', updatePosition);
 
@@ -154,13 +154,45 @@ export const player = {
 const ms = 'mediaSession' in navigator ? navigator.mediaSession : null;
 const absUrl = (u) => new URL(u, location.href).href;
 let systemMetadata = null;
+let artworkTimer = null;
+const reduceArtworkMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
+function updateArtworkFrame() {
+  const m = systemMetadata;
+  const frames = m?.item.r.coverFrames;
+  if (!frames || m.item !== current() || !state.playing || audio.paused || reduceArtworkMotion.matches) return;
+  const index = Math.floor(audio.currentTime * frames.fps) % frames.count;
+  const src = absUrl(frames.directory + String(index).padStart(2, '0') + '.jpg');
+  if (m.frame?.src === src) return;
+  m.frame = { src, sizes: '256x256', type: 'image/jpeg' };
+  publishMediaTitle(true);
+}
+
+function syncArtworkFrames() {
+  clearInterval(artworkTimer);
+  artworkTimer = null;
+  const m = systemMetadata;
+  const frames = m?.item.r.coverFrames;
+  if (!frames) return;
+  if (reduceArtworkMotion.matches) {
+    if (m.frame) { m.frame = null; publishMediaTitle(true); }
+    return;
+  }
+  if (!state.playing || audio.paused) return;
+  updateArtworkFrame();
+  artworkTimer = setInterval(updateArtworkFrame, 1000 / frames.fps);
+}
+
+reduceArtworkMotion.addEventListener?.('change', syncArtworkFrames);
+
 function publishMediaTitle(force = false) {
   const m = systemMetadata;
   if (!ms || typeof MediaMetadata !== 'function' || !m || m.item !== current()) return;
   const title = m.lyric || m.base.title;
   if (!force && m.title === title) return;
   try {
-    ms.metadata = new MediaMetadata({ ...m.base, title, artwork: m.artwork });
+    const artwork = m.frame ? [m.frame] : m.artwork;
+    ms.metadata = new MediaMetadata({ ...m.base, title, artwork });
     m.title = title;
   } catch { /* Algunos navegadores exponen Media Session sin metadata completa. */ }
 }
@@ -182,13 +214,17 @@ function updateMediaSession() {
   const m = { item, base, artwork: fallback, lyric: '', title: null };
   systemMetadata = m;
   publishMediaTitle();
+  syncArtworkFrames();
   void artworkSet(absUrl(r.cover)).then((list) => {
     if (systemMetadata !== m || current() !== item) return;
     m.artwork = [...list, ...fallback];
     publishMediaTitle(true);
   }).catch(() => {});
 }
-function setPlaybackState() { if (ms) ms.playbackState = state.playing ? 'playing' : (current() ? 'paused' : 'none'); }
+function setPlaybackState() {
+  if (ms) ms.playbackState = state.playing ? 'playing' : (current() ? 'paused' : 'none');
+  syncArtworkFrames();
+}
 function updatePosition() {
   if (!ms || !ms.setPositionState || !isFinite(state.dur) || !state.dur) return;
   try { ms.setPositionState({ duration: state.dur, playbackRate: audio.playbackRate || 1, position: Math.min(state.cur, state.dur) }); } catch {}
