@@ -18,6 +18,7 @@ export function createNP(env) {
   let curLine = -2;
   let lyricsTrigger = null;
   let showTr = prefs.get('lyrTr', true);
+  let systemLyrics = prefs.get('systemLyrics', true);
   let showVideo = false;
   let bioOpen = false;
   const aboutIdx = {};          // id de canción -> índice del texto visible
@@ -192,7 +193,7 @@ export function createNP(env) {
   function syncLyric(force = false) {
     const s = player.state;
     const idx = lyr && lyr.synced ? lineAt(lyr.lines, s.cur) : -1;
-    const preview = systemLyricAt(lyr, s.cur, showTr, idx);
+    const preview = systemLyrics ? systemLyricAt(lyr, s.cur, showTr, idx) : '';
     player.setMediaLyric(lyrFor, preview);
     $$('[data-lyr-preview]').forEach((el) => {
       if (el.textContent !== preview) el.textContent = preview;
@@ -280,6 +281,14 @@ export function createNP(env) {
 
   /* ---------- letra a pantalla completa ---------- */
   const translationLabel = () => showTr && hasTr() ? 'Español' : 'Traducir';
+  function lyricsOptionsSheet() {
+    openSheet('lyric-options', 'Letras sincronizadas',
+      `<button type="button" class="tr-option" role="switch" aria-checked="${systemLyrics}" data-sh="system-lyrics">
+        <span>Letra en pantalla bloqueada</span><small aria-hidden="true">${systemLyrics ? 'Activada' : 'Desactivada'}</small>
+      </button>
+      <button class="tr-option" data-sh="tr-open">Traducir letra</button>
+      <button class="tr-option" data-sh="tr-share">Compartir canción</button>`);
+  }
   function translationSheet() {
     const original = !showTr || !hasTr();
     const row = (key, label, active) => `<button class="tr-option" data-sh="tr-select" data-lang="${key}" aria-pressed="${active}"><span>${label}</span>${active ? icon('check-fill', 23) : ''}</button>`;
@@ -346,7 +355,7 @@ export function createNP(env) {
       case 'queue-open': queueSheet(); break;
       case 'add-lyrics': lyricsSheet(); break;
       case 'lyr-tr': if (lyr) translationSheet(); break;
-      case 'lyr-more': openSheet('lyric-options', 'Letras sincronizadas', '<button class="tr-option" data-sh="tr-open">Traducir letra</button><button class="tr-option" data-sh="tr-share">Compartir canción</button>'); break;
+      case 'lyr-more': lyricsOptionsSheet(); break;
       case 'lyr-expand': openLyrFull(el); break;
       case 'lyr-close': closeLyrFull(true); break;
       case 'seekline': { const l = lyr?.lines[+el.dataset.i]; if (!l || l.t == null) break; if (!player.hasAudio()) { toast('Carga el audio para saltar a esta línea.'); break; } player.seek(l.t / (player.state.dur || 1)); userScrollAt = 0; curLine = -2; syncLyric(true); break; }
@@ -373,6 +382,12 @@ export function createNP(env) {
       const a = sh.dataset.sh;
       if (a === 'close') closeSheet();
       else if (a === 'pick-lrc' || a === 'pick-tr') { lrcTarget = a === 'pick-lrc' ? '#lyr-lrc' : '#lyr-tr'; $('#lrc-file').value = ''; $('#lrc-file').click(); }
+      else if (a === 'system-lyrics') {
+        systemLyrics = !systemLyrics; prefs.set('systemLyrics', systemLyrics);
+        sh.setAttribute('aria-checked', systemLyrics);
+        $('small', sh).textContent = systemLyrics ? 'Activada' : 'Desactivada';
+        syncLyric();
+      }
       else if (a === 'tr-open') translationSheet();
       else if (a === 'tr-share') { const c = cur(); closeSheet(); if (c) shareLink(`/track/${c.t.id}`, c.t.title); }
       else if (a === 'tr-local') lyricsSheet(true);
