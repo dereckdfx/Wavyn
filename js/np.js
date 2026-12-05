@@ -113,7 +113,7 @@ export function createNP(env) {
   function artBox(r, t) {
     if (showVideo && t.video) {
       const src = t.videoUrl;
-      if (src) return `<video class="fn-video on" src="${esc(src)}" poster="${esc(r.cover)}" muted loop playsinline autoplay></video>`;
+      if (src) return `<video class="fn-video fn-music-video" src="${esc(src)}" poster="${esc(r.cover)}" muted playsinline preload="none"></video>`;
       const poster = (t.relatedVideos || r.relatedVideos || [])[0]?.poster || r.cover;
       return `<div class="fn-vidph" style="background-image:url('${esc(poster)}')"><span class="vc-circ">${icon('play', 22)}</span><small>Video pendiente: aún no hay archivo</small></div>`;
     }
@@ -160,9 +160,29 @@ export function createNP(env) {
       <button class="round-btn flat" data-act="toggle" aria-label="Reproducir"></button><span class="fs-prog"><i></i></span>`;
   }
 
+  function syncMusicVideo(video) {
+    const host = video.closest('.fullnp, .npanel');
+    const visible = host === full ? full.classList.contains('open') : !panel.hidden;
+    if (!visible || document.hidden) { video.pause(); return; }
+    video.preload = 'metadata';
+    const { audio } = player;
+    const paused = audio.paused || audio.seeking || audio.readyState < 3;
+    if (video.readyState && Math.abs(video.currentTime - audio.currentTime) > 0.25) {
+      video.currentTime = audio.currentTime;
+    }
+    if (paused) video.pause();
+    else if (video.paused) video.play().catch(() => {});
+  }
+
+  const syncMusicVideos = () => $$('.fn-music-video').forEach(syncMusicVideo);
+  ['playing', 'pause', 'waiting', 'seeking', 'seeked', 'timeupdate', 'ended'].forEach((event) => {
+    player.audio.addEventListener(event, syncMusicVideos);
+  });
+
   // Mantén la imagen fija si el navegador no reproduce el video.
   let coverObserver = null;
   function syncMotionCovers() {
+    syncMusicVideos();
     $$('.np-motion-video').forEach((v) => {
       const host = v.closest('.fullnp, .npanel');
       const visible = host === full ? full.classList.contains('open') : !panel.hidden;
@@ -172,6 +192,10 @@ export function createNP(env) {
   }
   function bindMotionCovers() {
     coverObserver?.disconnect();
+    $$('.fn-music-video').forEach((v) => {
+      v.addEventListener('loadedmetadata', () => syncMusicVideo(v), { once: true });
+    });
+    syncMusicVideos();
     const videos = $$('.np-motion-video');
     if (!videos.length) return;
     videos.forEach((v) => {
@@ -230,9 +254,9 @@ export function createNP(env) {
     lyr = got; curLine = -2;
   }
   function syncLyric(force = false) {
-    const s = player.state;
-    const idx = lyr && lyr.synced ? lineAt(lyr.lines, s.cur) : -1;
-    const preview = systemLyrics ? systemLyricAt(lyr, s.cur, showTr, idx) : '';
+    const lyricTime = player.state.cur - player.musicVideoOffset();
+    const idx = lyr && lyr.synced ? lineAt(lyr.lines, lyricTime) : -1;
+    const preview = systemLyrics ? systemLyricAt(lyr, lyricTime, showTr, idx) : '';
     player.setMediaLyric(lyrFor, preview);
     $$('[data-lyr-preview]').forEach((el) => {
       if (el.textContent !== preview) el.textContent = preview;
@@ -389,7 +413,11 @@ export function createNP(env) {
       case 'close': closeFull(); break;
       case 'more': c && trackMenu(c.t.id, el); break;
       case 'art': if (!e.target.closest('video, a')) player.toggle(); break;
-      case 'video': showVideo = !showVideo; render(); break;
+      case 'video':
+        showVideo = !showVideo;
+        if (c?.t.videoUrl) player.setMusicVideo(showVideo);
+        render();
+        break;
       case 'share': c && shareLink(`/track/${c.t.id}`, c.t.title); break;
       case 'device': toast('Reproduciendo en este dispositivo'); break;
       case 'queue-open': queueSheet(); break;
@@ -398,7 +426,7 @@ export function createNP(env) {
       case 'lyr-more': lyricsOptionsSheet(); break;
       case 'lyr-expand': openLyrFull(el); break;
       case 'lyr-close': closeLyrFull(true); break;
-      case 'seekline': { const l = lyr?.lines[+el.dataset.i]; if (!l || l.t == null) break; if (!player.hasAudio()) { toast('Carga el audio para saltar a esta línea.'); break; } player.seek(l.t / (player.state.dur || 1)); userScrollAt = 0; curLine = -2; syncLyric(true); break; }
+      case 'seekline': { const l = lyr?.lines[+el.dataset.i]; if (!l || l.t == null) break; if (!player.hasAudio()) { toast('Carga el audio para saltar a esta línea.'); break; } player.seek((l.t + player.musicVideoOffset()) / (player.state.dur || 1)); userScrollAt = 0; curLine = -2; syncLyric(true); break; }
       case 'about-prev': case 'about-next': if (c) { const n = (c.t.about || []).length; aboutIdx[c.t.id] = Math.max(0, Math.min(n - 1, (aboutIdx[c.t.id] || 0) + (a === 'about-next' ? 1 : -1))); render(); } break;
       case 'vote': { if (!c) break; const i = aboutIdx[c.t.id] || 0; const k = `about:${c.t.id}:${i}`; const v = el.dataset.v; prefs.set(k, prefs.get(k, '') === v ? '' : v); render(); break; }
       case 'credits-all': creditsSheet(); break;

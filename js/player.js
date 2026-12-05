@@ -8,7 +8,8 @@ audio.setAttribute('playsinline', '');
 
 const listeners = new Set();
 const local = new Map(); // trackId -> blob URL de audio cargado desde el dispositivo (IndexedDB)
-const srcOf = (item) => (item && (item.t.audio || local.get(item.t.id))) || '';
+let videoSource = '';
+const srcOf = (item) => (item && ((item === current() && videoSource) || item.t.audio || local.get(item.t.id))) || '';
 const emit = (type) => listeners.forEach((fn) => fn(type, player.state));
 
 const state = {
@@ -40,6 +41,7 @@ function current() { return state.queue[state.order[state.pos]] || null; }
 
 function load(autoplay) {
   const item = current(); if (!item) return;
+  videoSource = '';
   state.cur = 0; state.dur = item.t.duration || 0; state.pending = '';
   const src = srcOf(item);
   if (!src) {
@@ -96,6 +98,26 @@ export const player = {
   reload() { if (current()) load(true); },
   stopIfCurrent(tid) { const c = current(); if (c && c.t.id === tid) { audio.pause(); load(false); } },
   current,
+  musicVideoOffset() { return videoSource ? current()?.t.videoAudioOffset || 0 : 0; },
+  setMusicVideo(enabled) {
+    const item = current();
+    if (!item?.t.videoUrl || enabled === Boolean(videoSource)) return;
+    const autoplay = !audio.paused;
+    const offset = item.t.videoAudioOffset || 0;
+    const duration = enabled ? item.t.videoDuration || 0 : item.t.duration || 0;
+    const position = Math.max(0, Math.min(duration || Infinity, audio.currentTime + (enabled ? offset : -offset)));
+    videoSource = enabled ? item.t.videoUrl : '';
+    audio.pause();
+    const source = srcOf(item);
+    if (source) { audio.src = source; audio.currentTime = position; }
+    else { audio.removeAttribute('src'); audio.load(); }
+    state.playing = false;
+    state.cur = position;
+    state.dur = duration;
+    state.pending = '';
+    emit('state'); emit('time');
+    if (autoplay) play();
+  },
   setMediaLyric,
   subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
   playQueue(items, start = 0, ctx = state.ctx, { autoplay = true } = {}) {

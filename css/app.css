@@ -1174,3 +1174,7 @@ a.dna-card:hover .dna-song { background: #0008; }
 .fullnp .fn-controls .play-btn { width: clamp(56px, 17vw, 72px); height: clamp(56px, 17vw, 72px); border-radius: 22px; background: #f9f4ff; color: #211529; }
 .fullnp .fn-controls .icon-btn { width: min(100%, 48px); }
 .fullnp .fn-foot { margin-top: 10px; }
+
+.fn-art.is-video { aspect-ratio: 16 / 9; background: #09090c; }
+.fullnp .fn-art.is-video { width: min(100%, 620px); }
+.fn-art.is-video .fn-music-video { object-fit: contain; }
