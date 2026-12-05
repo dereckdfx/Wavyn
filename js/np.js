@@ -126,7 +126,9 @@ export function createNP(env) {
     const f = mode === 'full';
     const motion = !!r.coverVideo && !(showVideo && t.video);
     const links = trackArtistLinks(r, t);
-    const titleEl = `<a class="fn-title" href="${relUrl(r)}">${esc(t.title)}</a>`;
+    const titleEl = f
+      ? `<a class="fn-title" href="${relUrl(r)}">${esc(t.title)}</a>`
+      : `<span class="fn-title">${esc(t.title)}</span>`;
     return `${motion ? '<div class="np-motion-stage">' : ''}${f ? `<header class="fn-top"><button class="round-btn flat" data-np="close" aria-label="Cerrar reproductor">${icon('chevron-down', 26)}</button><div class="fn-from"><small>Reproduciendo desde</small><strong>${esc(player.state.ctx.label || r.title)}</strong></div><button class="round-btn flat" data-np="more" aria-label="Más opciones">${icon('ellipsis', 24)}</button></header>` : ''}
     ${motion ? `<div class="fn-art np-motion-art" aria-hidden="true"><img src="${esc(r.cover)}" alt="" decoding="async">${reduceMotion.matches ? '' : `<video class="fn-video np-motion-video" src="${esc(r.coverVideo)}" poster="${esc(r.cover)}" muted loop playsinline preload="none"></video>`}</div>`
       : `<div class="fn-art ${showVideo && t.video ? 'is-video' : ''}" data-np="art">${artBox(r, t)}</div>`}
@@ -341,7 +343,7 @@ export function createNP(env) {
     lyrfull.dataset.track = c.t.id;
     lyrfull.innerHTML = `<header class="lf-top">
       <button class="round-btn flat" data-np="lyr-close" aria-label="Cerrar letra">${icon('chevron-down', 25)}</button>
-      <div class="lf-meta"><b><a href="${relUrl(c.r)}">${esc(c.t.title)}</a></b><small>${trackArtistLinks(c.r, c.t)}</small></div>
+      <div class="lf-meta"><b>${esc(c.t.title)}</b><small>${trackArtistLinks(c.r, c.t)}</small></div>
       <button class="round-btn flat" data-np="lyr-more" aria-label="Más opciones de la letra">${icon('ellipsis', 23)}</button></header>
       <div class="lf-scroll"><div class="lf-lines${lyr.synced ? ' is-synced' : ''}">${lyrLines(true)}</div></div>
       <footer class="lf-foot">

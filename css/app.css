@@ -267,7 +267,7 @@ body:not(.has-player) .np-left { visibility: hidden; }
 .np-cover .cv { width: 56px; height: 56px; border-radius: 6px; }
 .np-meta { min-width: 0; display: flex; flex-direction: column; }
 .np-title { font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.np-title:hover, .np-artist a:hover { text-decoration: underline; }
+.np-artist a:hover { text-decoration: underline; }
 .np-artist { color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .np-center { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
 .controls { display: flex; align-items: center; justify-content: center; gap: 12px; }

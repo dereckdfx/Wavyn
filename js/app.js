@@ -735,10 +735,10 @@ async function syncTrack() {
   const { r, t } = cur;
   ['#np', '#mini', '#fullnp', '#npanel', '#lyrfull', '#sheet'].forEach((q) => setAccent($(q), r.accent));
   $('#np-cover').innerHTML = cover(r); $('#mini-cover').innerHTML = cover(r);
-  $('#np-title').textContent = t.title; $('#np-title').href = relUrl(r);
+  $('#np-title').textContent = t.title;
   const artists = trackArtistLinks(r, t);
   $('#np-artist').innerHTML = artists;
-  $('#mini-title').textContent = t.title; $('#mini-title').href = relUrl(r);
+  $('#mini-title').textContent = t.title;
   $('#mini-artist').innerHTML = artists;
   if (key !== lastTrackKey) {
     lastTrackKey = key;
