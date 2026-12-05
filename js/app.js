@@ -823,7 +823,7 @@ async function boot() {
     refreshLibrary();
     syncSaves();
     if (location.pathname === '/liked') void render({ scroll: false });
-  }).catch(() => toast('No se pudo conectar con tu cuenta.'));
+  }, restoreLastTrack).catch(() => toast('No se pudo conectar con tu cuenta.'));
 }
 boot();
 window.wavyn = { player, navigate }; // depuración desde la consola

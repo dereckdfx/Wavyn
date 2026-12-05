@@ -1,7 +1,8 @@
 import { connectCloudLibrary } from './cloud-library.js';
+import { syncLastPlayed } from './cloud-playback.js';
 import { cloudCollections } from './store.js';
 
-export async function initAccount(refresh) {
+export async function initAccount(refresh, restoreLastTrack) {
   const response = await fetch('/data/supabase.json');
   if (!response.ok) return;
   const config = await response.json();
@@ -13,6 +14,7 @@ export async function initAccount(refresh) {
   const sessionPanel = dialog.querySelector('[data-account-session]');
   const loginPanel = dialog.querySelector('[data-account-login]');
   const { client, sync } = await connectCloudLibrary(config, refresh, (text) => { status.textContent = text; });
+  syncLastPlayed(client, restoreLastTrack);
   const callback = new URL('/library', location.origin).href;
 
   document.querySelector('#account-open').hidden = false;
