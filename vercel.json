@@ -21,6 +21,10 @@
       "destination": "/index.html"
     },
     {
+      "source": "/liked",
+      "destination": "/index.html"
+    },
+    {
       "source": "/create",
       "destination": "/index.html"
     }
