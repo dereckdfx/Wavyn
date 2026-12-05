@@ -100,32 +100,28 @@ function mediaHtml(r) {
 
 function releaseView(r, tr = null) {
   const as = tr ? trackArtists(r, tr) : relArtists(r);
-  const n = r.tracks.length;
-  const id = tr ? tr.id : r.id;
-  const sv = saves.has(id);
-  const dl = tr ? downloads.has(tr.id) : relDownloaded(r);
+  const sv = saves.has(tr ? tr.id : r.id);
   const title = tr ? tr.title : r.title;
   const rows = tr ? [tr] : r.tracks;
   const saveDo = tr ? `data-do="save-track" data-tid="${tr.id}"` : `data-do="save-rel" data-rid="${r.id}"`;
-  const dlDo = tr ? `data-do="dl-track" data-tid="${tr.id}"` : `data-do="dl-rel" data-rid="${r.id}"`;
   const moreDo = tr ? `data-do="menu-track" data-tid="${tr.id}"` : `data-do="menu-rel" data-rid="${r.id}"`;
   const playDo = tr ? `data-do="play-track" data-tid="${tr.id}" data-rid="${r.id}"` : `data-do="play-rel" data-rid="${r.id}"`;
   const motion = !!r.coverVideo;
-  const actions = `<div class="actions">
-        <span class="stack-thumb m-only" aria-hidden="true">${cover(r, 'st')}</span>
-        <button class="icon-btn lg a-save ${sv ? 'on' : ''}" ${saveDo} aria-pressed="${sv}" aria-label="${sv ? 'Quitar de tu biblioteca' : 'Guardar en tu biblioteca'}">${icon(sv ? 'check-fill' : 'circle-plus', 30)}</button>
-        <button class="icon-btn lg a-dl ${dl ? 'on' : ''}" ${dlDo} aria-pressed="${dl}" aria-label="${dl ? 'Quitar descarga' : 'Descargar'}">${icon(dl ? 'down-fill' : 'circle-down', 30)}</button>
-        <button class="icon-btn lg a-more" ${moreDo} aria-label="Más opciones">${icon('ellipsis', 30)}</button>
-        <span class="grow"></span>
-        <button class="icon-btn lg a-shuffle" data-act="shuffle" aria-label="Aleatorio" aria-pressed="false">${icon('shuffle', 26)}</button>
+  const actions = `<div class="actions release-actions">
+        <button class="icon-btn lg a-shuffle" data-act="shuffle" aria-label="Aleatorio" aria-pressed="false">${icon('shuffle', 24)}</button>
         <button class="play-btn a-play" ${playDo} aria-label="Reproducir"></button>
+        <button class="icon-btn lg a-save ${sv ? 'on' : ''}" ${saveDo} aria-pressed="${sv}" aria-label="${sv ? 'Quitar de tu biblioteca' : 'Guardar en tu biblioteca'}">${icon(sv ? 'check-fill' : 'plus', 24)}</button>
       </div>`;
-  return `<article class="rel${motion ? ' motion-release' : ''}" data-rid="${r.id}" ${tr ? `data-tid="${tr.id}"` : ''}>
+  return `<article class="rel release-page${motion ? ' motion-release' : ''}" data-rid="${r.id}" ${tr ? `data-tid="${tr.id}"` : ''}>
     ${stickyBar(title, playDo)}
     <header class="hero">
       ${mediaHtml(r)}
       <div class="hero-scrim"></div>
       <button class="round-btn back-fab" data-do="back" aria-label="Atrás">${icon('chevron-left', 26)}</button>
+      <div class="release-tools">
+        <button class="round-btn" data-do="share-release" data-rid="${r.id}" ${tr ? `data-tid="${tr.id}"` : ''} aria-label="Compartir">${icon('share', 22)}</button>
+        <button class="round-btn" ${moreDo} aria-label="Más opciones">${icon('ellipsis', 22)}</button>
+      </div>
       <div class="hero-text">
         <span class="kind d-only">${tr ? 'Canción' : esc(kindLabel(r))}</span>
         <h1 class="h-title${title.length > 28 ? ' long' : ''}">${esc(title)}</h1>
@@ -527,11 +523,6 @@ function toggleDownload(tracks) {
   syncAll();
 }
 function syncDownloads() {
-  $$('.a-dl').forEach((b) => {
-    const rel = b.closest('.rel'); const r = rel && byRelease.get(rel.dataset.rid); if (!r) return;
-    const on = rel.dataset.tid ? downloads.has(rel.dataset.tid) : relDownloaded(r);
-    b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', on ? 'Quitar descarga' : 'Descargar'); b.innerHTML = icon(on ? 'down-fill' : 'circle-down', 30);
-  });
   $$('.trow').forEach((row) => {
     const ta = row.querySelector('.ta'); if (!ta) return; const has = downloads.has(row.dataset.tid); const cur = ta.querySelector('.badge.dl');
     if (has && !cur) ta.insertAdjacentHTML('afterbegin', `<span class="badge dl">${icon('down-fill', 16)}</span>`); else if (!has && cur) cur.remove();
@@ -682,6 +673,12 @@ document.addEventListener('click', (e) => {
     case 'video-mute': { const card = el.closest('.vthumb'); const on = el.getAttribute('aria-pressed') !== 'true'; el.setAttribute('aria-pressed', on); el.setAttribute('aria-label', on ? 'Activar sonido' : 'Silenciar'); el.innerHTML = icon(on ? 'volume-x' : 'volume-2', 24); const v = card.querySelector('video'); if (v) v.muted = on; break; }
     case 'video-save': { const id = 'v:' + el.dataset.vid; const on = saves.toggle(id); el.classList.toggle('on', on); el.setAttribute('aria-pressed', on); el.innerHTML = icon(on ? 'check-fill' : 'circle-plus', 24); toast(on ? 'Video guardado' : 'Video quitado de guardados'); break; }
     case 'video-menu': { const r = byRelease.get(rid); const v = r.relatedVideos[+el.dataset.i]; openMenu([{ icon: 'link', label: 'Compartir', fn: () => shareLink(relUrl(r), v.title) }, { icon: 'music', label: 'Ir al lanzamiento', fn: () => navigate(relUrl(r)) }], el, `<span class="cv sm"><img src="${esc(v.poster || r.cover)}" alt=""></span><span><b>${esc(v.title)}</b><small>${esc(v.artist)}</small></span>`); break; }
+    case 'share-release': {
+      const r = byRelease.get(rid);
+      const track = tid && byTrack.get(tid)?.t;
+      if (r) shareLink(track ? '/track/' + track.id : relUrl(r), track?.title || r.title);
+      break;
+    }
     case 'share-dna': { const x = byTrack.get(tid); if (x) shareLink(songDnaUrl(x.t), `Song DNA • ${x.t.title}`); break; }
     case 'menu-track': trackMenu(tid, el); break;
     case 'menu-rel': relMenu(rid, el); break;
@@ -744,6 +741,7 @@ function syncControls() {
   $$('[data-act=shuffle]').forEach((b) => { b.classList.toggle('on', s.shuffle); b.setAttribute('aria-pressed', s.shuffle); });
   $$('[data-act=repeat]').forEach((b) => { b.innerHTML = icon(s.repeat === 'one' ? 'repeat-1' : 'repeat', 22); b.classList.toggle('on', s.repeat !== 'off'); b.setAttribute('aria-pressed', s.repeat !== 'off'); b.setAttribute('aria-label', { off: 'Repetir', all: 'Repetir todo', one: 'Repetir una' }[s.repeat]); });
   $$('[data-act=prev],[data-act=next],[data-act=shuffle][class~="icon-btn"]').forEach((b) => { if (b.closest('.np,.fullnp,.fn-sticky')) b.disabled = !cur; });
+  $('#mini-next').disabled = !cur || (s.pos + 1 >= s.order.length && s.repeat !== 'all');
   $$('[data-bind=seek]').forEach((el) => (el.disabled = !cur || !player.hasAudio()));
   const vl = s.muted || s.volume === 0 ? 'volume-x' : s.volume < 0.5 ? 'volume-1' : 'volume-2';
   $('#vol-btn').innerHTML = icon(vl, 22);
@@ -765,9 +763,9 @@ function markPlayingRows() {
 function syncSaves() {
   const cur = player.current();
   const mk = (b, id, size) => { const on = !!id && saves.has(id); b.innerHTML = icon(on ? 'check-fill' : 'circle-plus', size); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', on ? 'Quitar de guardados' : 'Guardar canción'); b.dataset.do = 'save-track'; b.dataset.tid = id || ''; b.disabled = !id; };
-  mk($('#np-save'), cur?.t.id, 20); mk($('#mini-save'), cur?.t.id, 24); $$('.np-save').forEach((b) => mk(b, cur?.t.id, 28));
+  mk($('#np-save'), cur?.t.id, 20); $$('.np-save').forEach((b) => mk(b, cur?.t.id, 28));
   $$('.trow .sv').forEach((b) => { const on = saves.has(b.dataset.tid); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.innerHTML = icon(on ? 'check-fill' : 'circle-plus', 22); });
-  $$('.a-save').forEach((b) => { const on = saves.has(b.dataset.tid || b.dataset.rid); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.innerHTML = icon(on ? 'check-fill' : 'circle-plus', 30); });
+  $$('.a-save').forEach((b) => { const on = saves.has(b.dataset.tid || b.dataset.rid); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', on ? 'Quitar de tu biblioteca' : 'Guardar en tu biblioteca'); b.innerHTML = icon(on ? 'check-fill' : 'plus', 24); });
 }
 let lastTrackKey = '';
 async function syncTrack() {
@@ -818,7 +816,6 @@ document.addEventListener('input', (e) => {
 });
 document.addEventListener('change', (e) => { if (e.target.matches('[data-bind=seek]')) { player.seek(e.target.value / 1000); dragging = false; syncTime(); } });
 $('#vol-btn').addEventListener('click', () => player.toggleMute());
-$('#mini-device').addEventListener('click', () => toast('Reproduciendo en este dispositivo'));
 
 // Reproduciendo (pantalla completa en móvil)
 const full = $('#fullnp');

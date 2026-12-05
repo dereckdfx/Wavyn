@@ -447,9 +447,7 @@ export function createNP(env) {
   $('#np-panel-btn').addEventListener('click', () => setPanel(!(prefs.get('npPanel', false))));
   $('#npanel-close').addEventListener('click', () => setPanel(false));
   $('#np-queue-btn').addEventListener('click', () => { if (cur()) queueSheet(); });
-  ['#np-lyrics-btn', '#mini-lyrics-btn'].forEach((selector) => {
-    $(selector).addEventListener('click', (e) => { const c = cur(); if (c) void showLyrics(c.t.id, e.currentTarget); });
-  });
+  $('#np-lyrics-btn').addEventListener('click', (e) => { const c = cur(); if (c) void showLyrics(c.t.id, e.currentTarget); });
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
     if (sheetOpen()) { closeSheet(); e.stopImmediatePropagation(); } else if (lyrFullOpen()) { closeLyrFull(true); e.stopImmediatePropagation(); }
@@ -478,7 +476,6 @@ export function createNP(env) {
 
   /* ---------- API ---------- */
   function syncLyricsButtons() {
-    $('#mini-lyrics-btn').hidden = !lyr?.synced;
     $('#np-lyrics-btn').disabled = !lyr?.synced;
   }
   async function onTrack() {
