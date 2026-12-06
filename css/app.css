@@ -1146,6 +1146,14 @@ a.dna-card:hover .dna-song { background: #0008; }
 .release-page .rel-body > .release-actions { margin-bottom: 14px; }
 @media (max-width: 899px) {
   .release-tools { top: calc(env(safe-area-inset-top, 0px) + 7px); right: 14px; padding: 0 2px; }
+  .release-page .release-actions {
+    grid-template-columns: 44px minmax(0, 1fr) 44px;
+    width: min(74vw, 288px, 100%);
+    gap: clamp(8px, 3vw, 14px);
+  }
+  .release-page .release-actions .icon-btn { width: 44px; height: 44px; }
+  .release-page .release-actions .a-play { height: 46px; gap: 6px; }
+  .release-page .release-actions :is(.a-play, .icon-btn) svg { width: 19px; height: 19px; }
 }
 
 /* Reproductor móvil con portada enmarcada */
