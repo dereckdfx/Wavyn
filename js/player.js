@@ -2,9 +2,24 @@
 import { prefs } from './store.js';
 import { artworkSet } from './color.js';
 
-const audio = new Audio();
-audio.preload = 'auto';
-audio.setAttribute('playsinline', '');
+function createAudio() {
+  const media = new Audio();
+  media.preload = 'auto';
+  media.setAttribute('playsinline', '');
+  return media;
+}
+
+const trackAudio = createAudio();
+const videoAudio = createAudio();
+let audio = trackAudio;
+
+function onAudio(type, handler) {
+  for (const media of [trackAudio, videoAudio]) {
+    media.addEventListener(type, (event) => {
+      if (media === audio) handler(event);
+    });
+  }
+}
 
 const listeners = new Set();
 const local = new Map(); // trackId -> blob URL de audio cargado desde el dispositivo (IndexedDB)
@@ -28,6 +43,16 @@ const state = {
 };
 audio.volume = state.volume;
 
+function activateAudio(media) {
+  if (media === audio) return;
+  const previous = audio;
+  audio = media;
+  previous.pause();
+  audio.volume = state.volume;
+  audio.muted = state.muted;
+  audio.playbackRate = previous.playbackRate;
+}
+
 const shuffled = (arr) => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 function buildOrder(currentIdx, shuffle = state.shuffle) {
   const idx = state.queue.map((_, i) => i);
@@ -42,6 +67,11 @@ function current() { return state.queue[state.order[state.pos]] || null; }
 function load(autoplay) {
   const item = current(); if (!item) return;
   videoSource = '';
+  activateAudio(trackAudio);
+  if (videoAudio.getAttribute('src')) {
+    videoAudio.removeAttribute('src');
+    videoAudio.load();
+  }
   state.cur = 0; state.dur = item.t.duration || 0; state.pending = '';
   const src = srcOf(item);
   if (!src) {
@@ -58,29 +88,35 @@ function load(autoplay) {
 function play() {
   const item = current(); if (!item) return;
   if (!srcOf(item)) { state.pending = 'Audio pendiente'; state.playing = false; emit('state'); emit('pending'); return; }
-  const p = audio.play();
-  if (p && p.catch) p.catch((e) => { if (e.name !== 'AbortError') { state.playing = false; emit('state'); } });
+  const media = audio;
+  const p = media.play();
+  if (p && p.catch) p.catch((e) => { if (media === audio && e.name !== 'AbortError') { state.playing = false; emit('state'); } });
 }
 
-audio.addEventListener('play', () => { state.playing = true; state.pending = ''; emit('state'); setPlaybackState(); });
-audio.addEventListener('playing', () => { if (state.playing && current()) { emit('listened'); syncArtworkFrames(); } });
-audio.addEventListener('pause', () => { state.playing = false; emit('state'); setPlaybackState(); });
-audio.addEventListener('loadedmetadata', () => { if (isFinite(audio.duration)) { state.dur = audio.duration; emit('time'); updatePosition(); } });
+onAudio('play', () => { state.playing = true; state.pending = ''; emit('state'); setPlaybackState(); });
+onAudio('playing', () => { if (state.playing && current()) emit('listened'); });
+onAudio('pause', () => { state.playing = false; emit('state'); setPlaybackState(); });
+onAudio('loadedmetadata', () => { if (isFinite(audio.duration)) { state.dur = audio.duration; emit('time'); updatePosition(); } });
 function syncAudioTime() {
   if (!current() || !srcOf(current())) return;
-  state.cur = audio.currentTime; emit('time'); updatePosition(); updateArtworkFrame();
+  state.cur = audio.currentTime;
+  if (videoSource && trackAudio.readyState && !trackAudio.seeking) {
+    const position = Math.max(0, Math.min(current().t.duration || Infinity, state.cur - player.musicVideoOffset()));
+    if (Math.abs(trackAudio.currentTime - position) >= 4) trackAudio.currentTime = position;
+  }
+  emit('time'); updatePosition();
 }
-audio.addEventListener('timeupdate', syncAudioTime);
-audio.addEventListener('seeked', syncAudioTime);
+onAudio('timeupdate', syncAudioTime);
+onAudio('seeked', syncAudioTime);
 document.addEventListener('visibilitychange', syncAudioTime);
 window.addEventListener('pageshow', syncAudioTime);
-audio.addEventListener('ended', () => { if (state.repeat === 'one') { audio.currentTime = 0; play(); } else advance(true); });
-audio.addEventListener('error', () => {
+onAudio('ended', () => { if (state.repeat === 'one') { audio.currentTime = 0; play(); } else advance(true); });
+onAudio('error', () => {
   if (!audio.getAttribute('src')) return;
   const it = current();
-  state.playing = false; state.pending = 'No se pudo reproducir el audio'; state.errorLocal = !!(it && !it.t.audio && local.get(it.t.id)); syncArtworkFrames(); emit('state'); emit('pending');
+  state.playing = false; state.pending = 'No se pudo reproducir el audio'; state.errorLocal = !!(it && !it.t.audio && local.get(it.t.id)); emit('state'); emit('pending');
 });
-audio.addEventListener('ratechange', updatePosition);
+onAudio('ratechange', updatePosition);
 
 function advance(auto) {
   if (!state.queue.length) return;
@@ -92,7 +128,8 @@ function advance(auto) {
 
 export const player = {
   state,
-  audio,
+  get audio() { return audio; },
+  onAudio,
   local,
   hasAudio: (item = current()) => !!srcOf(item),
   reload() { if (current()) load(true); },
@@ -107,10 +144,12 @@ export const player = {
     const duration = enabled ? item.t.videoDuration || 0 : item.t.duration || 0;
     const position = Math.max(0, Math.min(duration || Infinity, audio.currentTime + (enabled ? offset : -offset)));
     videoSource = enabled ? item.t.videoUrl : '';
-    audio.pause();
+    activateAudio(enabled ? videoAudio : trackAudio);
     const source = srcOf(item);
-    if (source) { audio.src = source; audio.currentTime = position; }
-    else { audio.removeAttribute('src'); audio.load(); }
+    if (source) {
+      if (audio.src !== absUrl(source)) audio.src = source;
+      audio.currentTime = position;
+    }
     state.playing = false;
     state.cur = position;
     state.dur = duration;
@@ -176,36 +215,6 @@ export const player = {
 const ms = 'mediaSession' in navigator ? navigator.mediaSession : null;
 const absUrl = (u) => new URL(u, location.href).href;
 let systemMetadata = null;
-let artworkTimer = null;
-const reduceArtworkMotion = matchMedia('(prefers-reduced-motion: reduce)');
-
-function updateArtworkFrame() {
-  const m = systemMetadata;
-  const frames = m?.item.r.coverFrames;
-  if (!frames || m.item !== current() || !state.playing || audio.paused || reduceArtworkMotion.matches) return;
-  const index = Math.floor(audio.currentTime * frames.fps) % frames.count;
-  const src = absUrl(frames.directory + String(index).padStart(2, '0') + '.jpg');
-  if (m.frame?.src === src) return;
-  m.frame = { src, sizes: '256x256', type: 'image/jpeg' };
-  publishMediaTitle(true);
-}
-
-function syncArtworkFrames() {
-  clearInterval(artworkTimer);
-  artworkTimer = null;
-  const m = systemMetadata;
-  const frames = m?.item.r.coverFrames;
-  if (!frames) return;
-  if (reduceArtworkMotion.matches) {
-    if (m.frame) { m.frame = null; publishMediaTitle(true); }
-    return;
-  }
-  if (!state.playing || audio.paused) return;
-  updateArtworkFrame();
-  artworkTimer = setInterval(updateArtworkFrame, 1000 / frames.fps);
-}
-
-reduceArtworkMotion.addEventListener?.('change', syncArtworkFrames);
 
 function publishMediaTitle(force = false) {
   const m = systemMetadata;
@@ -213,8 +222,7 @@ function publishMediaTitle(force = false) {
   const title = m.lyric || m.base.title;
   if (!force && m.title === title) return;
   try {
-    const artwork = m.frame ? [m.frame] : m.artwork;
-    ms.metadata = new MediaMetadata({ ...m.base, title, artwork });
+    ms.metadata = new MediaMetadata({ ...m.base, title, artwork: m.artwork });
     m.title = title;
   } catch { /* Algunos navegadores exponen Media Session sin metadata completa. */ }
 }
@@ -236,7 +244,6 @@ function updateMediaSession() {
   const m = { item, base, artwork: fallback, lyric: '', title: null };
   systemMetadata = m;
   publishMediaTitle();
-  syncArtworkFrames();
   void artworkSet(absUrl(r.cover)).then((list) => {
     if (systemMetadata !== m || current() !== item) return;
     m.artwork = [...list, ...fallback];
@@ -245,7 +252,6 @@ function updateMediaSession() {
 }
 function setPlaybackState() {
   if (ms) ms.playbackState = state.playing ? 'playing' : (current() ? 'paused' : 'none');
-  syncArtworkFrames();
 }
 function updatePosition() {
   if (!ms || !ms.setPositionState || !isFinite(state.dur) || !state.dur) return;

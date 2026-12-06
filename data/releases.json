@@ -88,11 +88,6 @@
       "cover": "/assets/covers/neZVkR0kpBJjoL4HdGadhq-640.webp",
       "coverVideo": "/assets/covers/neZVkR0kpBJjoL4HdGadhq-motion.mp4",
       "playerColor": "#a6232d",
-      "coverFrames": {
-        "directory": "/assets/covers/neZVkR0kpBJjoL4HdGadhq-frames/",
-        "count": 30,
-        "fps": 6
-      },
       "placeholder": true,
       "tracks": [
         {

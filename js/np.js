@@ -176,7 +176,7 @@ export function createNP(env) {
 
   const syncMusicVideos = () => $$('.fn-music-video').forEach(syncMusicVideo);
   ['playing', 'pause', 'waiting', 'seeking', 'seeked', 'timeupdate', 'ended'].forEach((event) => {
-    player.audio.addEventListener(event, syncMusicVideos);
+    player.onAudio(event, syncMusicVideos);
   });
 
   // Mantén la imagen fija si el navegador no reproduce el video.
